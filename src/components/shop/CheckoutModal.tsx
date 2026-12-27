@@ -2,13 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Building2,
-  CheckCircle2,
   CreditCard,
   Landmark,
   Loader2,
   Lock,
   MapPin,
-  MessageCircle,
   ShieldCheck,
   Smartphone,
   Truck,
@@ -18,29 +16,14 @@ import {
 import { PAYMENT_METHODS, PaymentMethod } from '../../types/crm';
 import { useCart } from '../../context/CartContext';
 import { placeCustomerOrder } from '../../lib/dataService';
-import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
+import { cn, formatCurrency } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
+import { OrderConfirmation3D, PlacedOrderReceipt } from './OrderConfirmation3D';
 
 interface CheckoutModalProps {
   currencySymbol: string;
   whatsappNumber: string;
-}
-
-interface PlacedReceipt {
-  orderNumber: string;
-  orderType: 'Retail' | 'Bulk / Corporate';
-  companyName: string;
-  customerName: string;
-  deliveryAddress: string;
-  city: string;
-  pincode: string;
-  paymentMethod: PaymentMethod;
-  totalAmount: number;
-  deliveryFee: number;
-  hasQuoteItems: boolean;
-  itemCount: number;
-  summaryText: string;
 }
 
 const CASHFREE_CHANNELS = [
@@ -81,7 +64,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
     paymentMethod: 'Cashfree Online (UPI / Card / NetBanking)' as PaymentMethod,
   });
   const [submitting, setSubmitting] = useState(false);
-  const [receipt, setReceipt] = useState<PlacedReceipt | null>(null);
+  const [receipt, setReceipt] = useState<PlacedOrderReceipt | null>(null);
 
   useEffect(() => {
     if (isCheckoutOpen && checkoutOrderType === 'Bulk / Corporate') {
@@ -141,6 +124,16 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
         )
         .join(', ');
 
+      const itemsSnapshot = items.map((it) => ({
+        name: it.name,
+        quantity: it.quantity,
+        variantLabel: it.variantLabel || '',
+        unitPrice: it.unitPrice,
+        total: it.priceOnRequest ? 0 : it.unitPrice * it.quantity,
+        priceOnRequest: it.priceOnRequest,
+        itemType: it.itemType,
+      }));
+
       setReceipt({
         orderNumber: res.orderNumber,
         orderType: checkoutOrderType,
@@ -155,6 +148,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
         hasQuoteItems: res.hasQuoteItems,
         itemCount,
         summaryText: summaryLines,
+        items: itemsSnapshot,
       });
 
       clearCart();
@@ -185,6 +179,17 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
 
   const isCashfree = form.paymentMethod === 'Cashfree Online (UPI / Card / NetBanking)';
 
+  if (receipt && isCheckoutOpen) {
+    return (
+      <OrderConfirmation3D
+        order={receipt}
+        currencySymbol={currencySymbol}
+        whatsappNumber={whatsappNumber}
+        onClose={handleClose}
+      />
+    );
+  }
+
   return (
     <AnimatePresence>
       {isCheckoutOpen && (
@@ -208,7 +213,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
               <div className="flex items-center gap-2.5">
                 <Truck className="w-5 h-5 text-[#143A28]" />
                 <h2 className="font-display text-xl text-[#142019]">
-                  {receipt ? 'Order Confirmed' : 'Secure Checkout & Delivery'}
+                  Secure Checkout & Delivery
                 </h2>
               </div>
               <button
@@ -222,82 +227,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
             </div>
 
             <div className="overflow-y-auto flex-1 p-5 sm:p-6">
-              {receipt ? (
-                <div className="max-w-lg mx-auto bg-white border border-[#D8E2DB] rounded-xl p-6 sm:p-8 text-center space-y-5">
-                  <div className="mx-auto w-14 h-14 rounded-full bg-[#E7F0EA] text-[#143A28] flex items-center justify-center">
-                    <CheckCircle2 className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-mono uppercase tracking-wider text-[#1B4D36]">
-                      {receipt.orderType} · {receipt.orderNumber}
-                    </p>
-                    <h3 className="font-display text-2xl text-[#142019]">
-                      Thank you, {receipt.companyName || receipt.customerName}!
-                    </h3>
-                    <p className="text-sm text-[#5A6B60]">
-                      Your order has been saved with RS Landscaping Plants. Our delivery team will confirm dispatch shortly.
-                    </p>
-                  </div>
-
-                  <div className="text-left bg-[#F8FAF8] border border-[#D8E2DB] rounded-lg p-4 space-y-2 text-sm">
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#5A6B60]">Items</span>
-                      <span className="font-mono font-medium tabular-nums">{receipt.itemCount}</span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#5A6B60]">Payment</span>
-                      <span className="font-medium text-[#142019] text-right">{receipt.paymentMethod}</span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#5A6B60]">Delivery</span>
-                      <span className="text-right text-[#142019] max-w-[65%]">
-                        {receipt.deliveryAddress}, {receipt.city} — {receipt.pincode}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-2 pt-2 border-t border-[#D8E2DB] font-semibold">
-                      <span>Order Total</span>
-                      <span className="font-mono tabular-nums text-[#143A28]">
-                        {receipt.totalAmount > 0
-                          ? formatCurrency(receipt.totalAmount, currencySymbol)
-                          : 'Quote on call'}
-                      </span>
-                    </div>
-                    {receipt.paymentMethod === 'Cashfree Online (UPI / Card / NetBanking)' && (
-                      <p className="text-xs text-[#143A28] bg-[#EDF5EF] rounded-md px-3 py-2 mt-1">
-                        Payment link / Cashfree verification is pending gateway activation. No amount has been charged yet.
-                      </p>
-                    )}
-                    {receipt.hasQuoteItems && (
-                      <p className="text-xs text-amber-800 pt-1">
-                        Includes price-on-request items. Final quote will be confirmed on call.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3 justify-center pt-1">
-                    <a
-                      href={buildWhatsAppUrl(
-                        whatsappNumber,
-                        `Hello RS Landscaping Plants, I placed ${receipt.orderType} order ${receipt.orderNumber} (${receipt.summaryText}) for delivery to ${receipt.city} - ${receipt.pincode}. Payment: ${receipt.paymentMethod}.`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36]"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      Confirm on WhatsApp
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleClose}
-                      className="px-5 py-2.5 rounded-lg border border-[#D8E2DB] bg-white text-sm font-medium text-[#142019] hover:bg-[#F2F7F3] cursor-pointer"
-                    >
-                      Continue Shopping
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   {/* Left: Order Type + Address + Payment */}
                   <div className="lg:col-span-7 space-y-5">
                     {/* Order Type Toggle */}
@@ -606,8 +536,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
                       </p>
                     </div>
                   </div>
-                </form>
-              )}
+              </form>
             </div>
           </motion.div>
         </div>
