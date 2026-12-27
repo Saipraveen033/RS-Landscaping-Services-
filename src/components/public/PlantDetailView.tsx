@@ -7,6 +7,7 @@ import {
   Minus,
   Plus,
   Ruler,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Sun,
@@ -16,6 +17,7 @@ import {
 import { Plant } from '../../types/crm';
 import { useCart } from '../../context/CartContext';
 import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
+import { shareContent } from '../../lib/shareUtils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
 
@@ -74,24 +76,39 @@ export function PlantDetailView({
       className="fixed inset-0 z-50 bg-[#F8FAF8] overflow-y-auto"
     >
       {/* Top Bar */}
-      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-[#D8E2DB]">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-[#D8E2DB] safe-top">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#143A28] hover:text-[#0C2218] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#143A28] hover:text-[#0C2218] transition-colors cursor-pointer whitespace-nowrap min-h-[40px]"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Catalogue
+            Back
           </button>
           <span className="text-xs text-[#5A6B60] truncate hidden sm:inline">
             {plant.category} · {plant.scientificName || plant.name}
           </span>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await shareContent({
+                title: `${plant.name} — RS Landscaping Services`,
+                text: `Check out ${plant.name}${hasPrice ? ` (${formatCurrency(effectivePrice, currencySymbol)})` : ''} at RS Landscaping Services.`,
+              });
+              if (res === 'copied') notify('Link copied to clipboard.', 'success');
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8E2DB] bg-white text-xs font-semibold text-[#143A28] hover:bg-[#F2F7F3] cursor-pointer whitespace-nowrap shrink-0"
+            aria-label={`Share ${plant.name}`}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Share</span>
+          </button>
         </div>
       </div>
 
       {/* Product Body */}
-      <div className="max-w-6xl mx-auto px-6 py-10 md:py-14">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-14 safe-bottom">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Gallery */}
           <div className="lg:col-span-6 space-y-4">

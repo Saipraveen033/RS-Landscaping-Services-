@@ -27,6 +27,7 @@ import {
   ProjectItem,
   ServiceItem,
   SiteContent,
+  SiteVisitSettings,
   Testimonial,
 } from '../../types/crm';
 import { submitPublicEnquiry } from '../../lib/dataService';
@@ -35,12 +36,16 @@ import { buildWhatsAppUrl, cn, formatCurrency, isSafeUrl } from '../../lib/utils
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
 import { PlantDetailView } from './PlantDetailView';
+import { SiteVisitSection } from './SiteVisitSection';
 import { ProductDetailView } from '../shop/ProductDetailView';
 import { CartDrawer } from '../shop/CartDrawer';
 import { CheckoutModal } from '../shop/CheckoutModal';
+import { PWAInstallButton } from '../PWAInstallButton';
+import { MobileBottomNav } from './MobileBottomNav';
 
 interface PublicSiteProps {
   content: SiteContent;
+  siteVisitSettings: SiteVisitSettings;
   plants: Plant[];
   products: Product[];
   services: ServiceItem[];
@@ -55,6 +60,7 @@ interface PublicSiteProps {
 
 export function PublicSite({
   content,
+  siteVisitSettings,
   plants,
   products,
   services,
@@ -230,10 +236,10 @@ export function PublicSite({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] text-[#142019]">
+    <div className="min-h-screen bg-[#F8FAF8] text-[#142019] pb-20 md:pb-0">
       {/* Top Bar — Strict 3-Zone Contract */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#D8E2DB]">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#D8E2DB] safe-top">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Brand logo */}
           <a
             href="#top"
@@ -262,6 +268,9 @@ export function PublicSite({
             <a href="#projects" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
               Projects
             </a>
+            <a href="#site-visit" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
+              Site Visit
+            </a>
             <button
               type="button"
               onClick={onOpenAdmin}
@@ -271,8 +280,9 @@ export function PublicSite({
             </button>
           </nav>
 
-          {/* Zone 3: Cart Button + Primary CTA */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Install App + Cart Button + Primary CTA */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton compact className="hidden lg:inline-flex" />
             <button
               type="button"
               onClick={openCart}
@@ -321,14 +331,18 @@ export function PublicSite({
             <a href="#plants" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Plants</a>
             <a href="#products" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Products</a>
             <a href="#projects" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Projects</a>
+            <a href="#site-visit" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Book a Free Site Visit</a>
             <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Contact & Quote</a>
+            <div className="pt-2 border-t border-[#E7F0EA]">
+              <PWAInstallButton className="w-full" label="Install RS Landscaping App" />
+            </div>
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenAdmin();
               }}
-              className="block w-full text-left py-2 text-[#143A28] font-semibold border-t border-[#E7F0EA] mt-2 cursor-pointer"
+              className="block w-full text-left py-2 text-[#143A28] font-semibold cursor-pointer"
             >
               Open Admin CRM
             </button>
@@ -382,10 +396,10 @@ export function PublicSite({
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
-                  href="#contact"
+                  href="#site-visit"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white text-[#143A28] text-sm font-semibold hover:bg-[#E7F0EA] transition-colors whitespace-nowrap"
                 >
-                  Request Site Visit
+                  Book Free Site Visit
                 </a>
               </div>
             </motion.div>
@@ -1055,6 +1069,13 @@ export function PublicSite({
           </div>
         </section>
 
+        {/* Dynamic Distance-Based Site Visit Booking Section */}
+        <SiteVisitSection
+          content={content}
+          settings={siteVisitSettings}
+          services={services}
+        />
+
         {/* Customer Enquiry Section */}
         <section id="contact" className="max-w-7xl mx-auto px-6 py-16 md:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -1278,7 +1299,21 @@ export function PublicSite({
 
       {/* Shopping Cart Drawer & Checkout Modal */}
       <CartDrawer currencySymbol={currency} />
-      <CheckoutModal currencySymbol={currency} whatsappNumber={content.whatsappNumber} />
+      <CheckoutModal
+        currencySymbol={currency}
+        whatsappNumber={content.whatsappNumber}
+        siteContent={content}
+      />
+
+      <MobileBottomNav
+        active="home"
+        cartCount={itemCount}
+        onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onGoPlants={onOpenStore}
+        onGoSiteVisit={() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' })}
+        onOpenCart={openCart}
+        onOpenAdmin={onOpenAdmin}
+      />
     </div>
   );
 }

@@ -322,6 +322,81 @@ export interface CustomerOrder {
   updatedAt?: Timestamp;
 }
 
+export const SITE_VISIT_STATUSES = [
+  'Pending',
+  'Approved',
+  'Scheduled',
+  'Completed',
+  'Cancelled',
+] as const;
+
+export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
+
+export const SITE_VISIT_TIME_SLOTS = [
+  '9:00 AM – 11:00 AM',
+  '11:00 AM – 1:00 PM',
+  '2:00 PM – 4:00 PM',
+  '4:00 PM – 6:00 PM',
+] as const;
+
+export type SiteVisitChargeMode = 'per_km' | 'fixed';
+
+export interface SiteVisitSettings {
+  enabled: boolean;
+  baseLocationAddress: string;
+  baseLocationLat: number;
+  baseLocationLng: number;
+  freeRadiusKm: number;
+  chargeMode: SiteVisitChargeMode;
+  chargeRate: number;
+  allowManualOverride: boolean;
+  policyNote: string;
+  updatedAt?: Timestamp;
+}
+
+export interface SiteVisitBooking {
+  id: string;
+  bookingNumber: string;
+  customerName: string;
+  phone: string;
+  siteAddress: string;
+  mapLocationLabel: string;
+  mapLat: number;
+  mapLng: number;
+  pincode: string;
+  requiredService: string;
+  preferredDate: string;
+  preferredTime: string;
+  baseAddressUsed: string;
+  distanceKm: number;
+  durationText: string;
+  freeRadiusKm: number;
+  isFreeVisit: boolean;
+  chargeMode: SiteVisitChargeMode;
+  chargeRate: number;
+  calculatedCharge: number;
+  finalCharge: number;
+  manualOverride: boolean;
+  chargeApproved: boolean;
+  status: SiteVisitStatus;
+  adminNotes: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export const DEFAULT_SITE_VISIT_SETTINGS: SiteVisitSettings = {
+  enabled: true,
+  baseLocationAddress: 'Plot 42, Botanical Avenue, Jubilee Hills, Hyderabad 500033',
+  baseLocationLat: 0,
+  baseLocationLng: 0,
+  freeRadiusKm: 5,
+  chargeMode: 'per_km',
+  chargeRate: 0,
+  allowManualOverride: true,
+  policyNote:
+    'Site visits within 5 km of our nursery base location are FREE. Beyond 5 km, additional road-distance charges apply as configured by RS Landscaping Services.',
+};
+
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   businessName: 'RS Landscaping Services',
   heroHeading: 'Living architecture shaped for quiet everyday sanctuaries.',

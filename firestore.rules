@@ -303,6 +303,48 @@ service cloud.firestore {
         && d.updatedAt is timestamp;
     }
 
+    function isValidSiteVisitSettings(d) {
+      return d.enabled is bool
+        && d.baseLocationAddress is string && d.baseLocationAddress.size() >= 5 && d.baseLocationAddress.size() <= 300
+        && (d.baseLocationLat is int || d.baseLocationLat is float) && d.baseLocationLat >= -90 && d.baseLocationLat <= 90
+        && (d.baseLocationLng is int || d.baseLocationLng is float) && d.baseLocationLng >= -180 && d.baseLocationLng <= 180
+        && (d.freeRadiusKm is int || d.freeRadiusKm is float) && d.freeRadiusKm >= 0 && d.freeRadiusKm <= 500
+        && d.chargeMode in ['per_km', 'fixed']
+        && (d.chargeRate is int || d.chargeRate is float) && d.chargeRate >= 0 && d.chargeRate <= 1000000
+        && d.allowManualOverride is bool
+        && d.policyNote is string && d.policyNote.size() <= 500
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidSiteVisit(d) {
+      return d.bookingNumber is string && d.bookingNumber.size() >= 4 && d.bookingNumber.size() <= 40
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && isValidPhone(d.phone)
+        && d.siteAddress is string && d.siteAddress.size() >= 5 && d.siteAddress.size() <= 400
+        && d.mapLocationLabel is string && d.mapLocationLabel.size() <= 300
+        && (d.mapLat is int || d.mapLat is float) && d.mapLat >= -90 && d.mapLat <= 90
+        && (d.mapLng is int || d.mapLng is float) && d.mapLng >= -180 && d.mapLng <= 180
+        && d.pincode is string && d.pincode.size() >= 4 && d.pincode.size() <= 12
+        && d.requiredService is string && d.requiredService.size() >= 2 && d.requiredService.size() <= 140
+        && d.preferredDate is string && d.preferredDate.size() >= 4 && d.preferredDate.size() <= 40
+        && d.preferredTime is string && d.preferredTime.size() >= 2 && d.preferredTime.size() <= 60
+        && d.baseAddressUsed is string && d.baseAddressUsed.size() >= 1 && d.baseAddressUsed.size() <= 300
+        && (d.distanceKm is int || d.distanceKm is float) && d.distanceKm >= 0 && d.distanceKm <= 5000
+        && d.durationText is string && d.durationText.size() <= 80
+        && (d.freeRadiusKm is int || d.freeRadiusKm is float) && d.freeRadiusKm >= 0 && d.freeRadiusKm <= 500
+        && d.isFreeVisit is bool
+        && d.chargeMode in ['per_km', 'fixed']
+        && (d.chargeRate is int || d.chargeRate is float) && d.chargeRate >= 0 && d.chargeRate <= 1000000
+        && (d.calculatedCharge is int || d.calculatedCharge is float) && d.calculatedCharge >= 0 && d.calculatedCharge <= 10000000
+        && (d.finalCharge is int || d.finalCharge is float) && d.finalCharge >= 0 && d.finalCharge <= 10000000
+        && d.manualOverride is bool
+        && d.chargeApproved is bool
+        && d.status in ['Pending', 'Approved', 'Scheduled', 'Completed', 'Cancelled']
+        && d.adminNotes is string && d.adminNotes.size() <= 1500
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Rules
     // ------------------------------------------------------------------
@@ -518,6 +560,69 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
       allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /site_visit_settings/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'main' && isAdmin() && isValidSiteVisitSettings(incoming())
+        && incoming().keys().hasAll([
+          'enabled', 'baseLocationAddress', 'baseLocationLat', 'baseLocationLng',
+          'freeRadiusKm', 'chargeMode', 'chargeRate', 'allowManualOverride',
+          'policyNote', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'enabled', 'baseLocationAddress', 'baseLocationLat', 'baseLocationLng',
+          'freeRadiusKm', 'chargeMode', 'chargeRate', 'allowManualOverride',
+          'policyNote', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && docId == 'main' && isAdmin() && isValidSiteVisitSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'baseLocationAddress', 'baseLocationLat', 'baseLocationLng',
+          'freeRadiusKm', 'chargeMode', 'chargeRate', 'allowManualOverride',
+          'policyNote', 'updatedAt'
+        ]);
+    }
+
+    match /site_visits/{visitId} {
+      allow get: if isValidId(visitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) && isValidSiteVisit(incoming())
+        && incoming().keys().hasAll([
+          'bookingNumber', 'customerName', 'phone', 'siteAddress',
+          'mapLocationLabel', 'mapLat', 'mapLng', 'pincode',
+          'requiredService', 'preferredDate', 'preferredTime',
+          'baseAddressUsed', 'distanceKm', 'durationText', 'freeRadiusKm',
+          'isFreeVisit', 'chargeMode', 'chargeRate', 'calculatedCharge',
+          'finalCharge', 'manualOverride', 'chargeApproved', 'status',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'bookingNumber', 'customerName', 'phone', 'siteAddress',
+          'mapLocationLabel', 'mapLat', 'mapLng', 'pincode',
+          'requiredService', 'preferredDate', 'preferredTime',
+          'baseAddressUsed', 'distanceKm', 'durationText', 'freeRadiusKm',
+          'isFreeVisit', 'chargeMode', 'chargeRate', 'calculatedCharge',
+          'finalCharge', 'manualOverride', 'chargeApproved', 'status',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().status == 'Pending'
+        && incoming().manualOverride == false
+        && incoming().chargeApproved == false
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(visitId) && isAdmin() && isValidSiteVisit(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().bookingNumber == existing().bookingNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'finalCharge', 'manualOverride', 'chargeApproved', 'status',
+          'adminNotes', 'preferredDate', 'preferredTime', 'updatedAt'
+        ]);
+      allow delete: if isValidId(visitId) && isAdmin();
     }
   }
 }

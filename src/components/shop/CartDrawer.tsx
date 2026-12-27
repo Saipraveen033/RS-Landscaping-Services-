@@ -51,7 +51,7 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'tween', duration: 0.24 }}
-            className="relative z-10 w-full max-w-md bg-white h-full flex flex-col shadow-xl"
+            className="relative z-10 w-full max-w-md bg-white h-full flex flex-col shadow-xl safe-top safe-bottom"
             aria-label="Shopping cart"
           >
             {/* Header */}

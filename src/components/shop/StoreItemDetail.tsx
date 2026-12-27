@@ -6,12 +6,14 @@ import {
   MessageCircle,
   Minus,
   Plus,
+  Share2,
   ShoppingCart,
   Zap,
 } from 'lucide-react';
 import type { UnifiedStoreItem } from './PlantsStorePage';
 import { useCart } from '../../context/CartContext';
 import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
+import { shareContent } from '../../lib/shareUtils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
 
@@ -90,20 +92,35 @@ export function StoreItemDetail({
       className="fixed inset-0 z-50 bg-white overflow-y-auto"
     >
       {/* Top Bar + Breadcrumb */}
-      <div className="bg-[#F6F8F6] border-b border-[#D8E2DB]">
+      <div className="bg-[#F6F8F6] border-b border-[#D8E2DB] safe-top">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col items-center text-center relative">
           <button
             type="button"
             onClick={onClose}
-            className="absolute left-4 sm:left-6 top-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#143A28] hover:underline cursor-pointer"
+            className="absolute left-4 sm:left-6 top-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#143A28] hover:underline cursor-pointer min-h-[36px]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Back to Store</span>
           </button>
           <p className="font-display text-2xl text-[#142019]">Shop</p>
-          <p className="text-xs text-[#5A6B60] mt-1">
+          <p className="text-xs text-[#5A6B60] mt-1 max-w-[65%] truncate">
             RS Landscaping Plants / {item.category} / <span className="text-[#142019] font-medium">{item.name}</span>
           </p>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await shareContent({
+                title: `${item.name} — RS Landscaping Plants`,
+                text: `Check out ${item.name}${hasPrice ? ` (${formatCurrency(price, currencySymbol)})` : ''} at RS Landscaping Plants.`,
+              });
+              if (res === 'copied') notify('Link copied to clipboard.', 'success');
+            }}
+            className="absolute right-4 sm:right-6 top-5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D8E2DB] bg-white text-xs font-semibold text-[#143A28] hover:bg-[#F2F7F3] cursor-pointer"
+            aria-label={`Share ${item.name}`}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
         </div>
       </div>
 

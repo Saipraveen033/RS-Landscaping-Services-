@@ -4,16 +4,19 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   fetchPlants,
   fetchProducts,
   fetchProjects,
   fetchServices,
   fetchSiteContent,
+  fetchSiteVisitSettings,
   fetchTestimonials,
 } from './lib/dataService';
 import {
   DEFAULT_SITE_CONTENT,
+  DEFAULT_SITE_VISIT_SETTINGS,
   INITIAL_STARTER_PLANTS,
   INITIAL_STARTER_PRODUCTS,
   INITIAL_STARTER_PROJECTS,
@@ -24,6 +27,7 @@ import {
   ProjectItem,
   ServiceItem,
   SiteContent,
+  SiteVisitSettings,
   Testimonial,
 } from './types/crm';
 import { PublicSite } from './components/public/PublicSite';
@@ -53,17 +57,20 @@ function AppContent() {
   const [previewPlant, setPreviewPlant] = useState<Plant | null>(null);
 
   const [content, setContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [siteVisitSettings, setSiteVisitSettings] = useState<SiteVisitSettings>(DEFAULT_SITE_VISIT_SETTINGS);
   const [plants, setPlants] = useState<Plant[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [hasLiveCatalog, setHasLiveCatalog] = useState(false);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   const loadPublic = useCallback(async () => {
     try {
-      const [sc, pl, pr, sv, pj, tm] = await Promise.all([
+      const [sc, svs, pl, pr, sv, pj, tm] = await Promise.all([
         fetchSiteContent().catch(() => null),
+        fetchSiteVisitSettings().catch(() => null),
         fetchPlants().catch(() => [] as Plant[]),
         fetchProducts().catch(() => [] as Product[]),
         fetchServices().catch(() => [] as ServiceItem[]),
@@ -71,6 +78,14 @@ function AppContent() {
         fetchTestimonials().catch(() => [] as Testimonial[]),
       ]);
       if (sc) setContent(sc);
+      if (svs) {
+        setSiteVisitSettings(svs);
+      } else if (sc?.businessAddress) {
+        setSiteVisitSettings((prev) => ({
+          ...prev,
+          baseLocationAddress: sc.businessAddress,
+        }));
+      }
       const anyLive = Boolean(sc) || pl.length > 0 || pr.length > 0 || sv.length > 0 || pj.length > 0;
       setHasLiveCatalog(anyLive);
       setPlants(pl);
@@ -86,6 +101,12 @@ function AppContent() {
   useEffect(() => {
     void loadPublic();
   }, [loadPublic]);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -122,12 +143,35 @@ function AppContent() {
   const shownProjects = hasLiveCatalog ? projects : PREVIEW_PROJECTS;
   const shownTestimonials = hasLiveCatalog ? testimonials : PREVIEW_TESTIMONIALS;
 
+  const quotaBanner = mapsQuotaExceeded ? (
+    <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+      <span>
+        Google Maps Platform quota reached. If you are the app owner, visit{' '}
+        <a
+          href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline font-semibold text-amber-950 hover:text-amber-800"
+        >
+          maps developer site
+        </a>{' '}
+        for instructions to update your account.
+      </span>
+    </div>
+  ) : null;
+
   if (route === 'admin') {
     if (!authReady || !isAdmin) {
-      return <AdminLogin onBackToSite={navigatePublic} />;
+      return (
+        <>
+          {quotaBanner}
+          <AdminLogin onBackToSite={navigatePublic} />
+        </>
+      );
     }
     return (
       <>
+        {quotaBanner}
         <AdminShell
           onBackToSite={navigatePublic}
           onPublicDataChanged={loadPublic}
@@ -151,30 +195,37 @@ function AppContent() {
 
   if (route === 'store') {
     return (
-      <PlantsStorePage
-        content={content}
-        plants={shownPlants}
-        products={shownProducts}
-        onBackHome={navigatePublic}
-        onOpenAdmin={navigateAdmin}
-      />
+      <>
+        {quotaBanner}
+        <PlantsStorePage
+          content={content}
+          plants={shownPlants}
+          products={shownProducts}
+          onBackHome={navigatePublic}
+          onOpenAdmin={navigateAdmin}
+        />
+      </>
     );
   }
 
   return (
-    <PublicSite
-      content={content}
-      plants={shownPlants}
-      products={shownProducts}
-      services={shownServices}
-      projects={shownProjects}
-      testimonials={shownTestimonials}
-      loading={loadingPublic}
-      onOpenAdmin={navigateAdmin}
-      onOpenStore={navigateStore}
-      previewPlant={previewPlant}
-      onClearPreviewPlant={() => setPreviewPlant(null)}
-    />
+    <>
+      {quotaBanner}
+      <PublicSite
+        content={content}
+        siteVisitSettings={siteVisitSettings}
+        plants={shownPlants}
+        products={shownProducts}
+        services={shownServices}
+        projects={shownProjects}
+        testimonials={shownTestimonials}
+        loading={loadingPublic}
+        onOpenAdmin={navigateAdmin}
+        onOpenStore={navigateStore}
+        previewPlant={previewPlant}
+        onClearPreviewPlant={() => setPreviewPlant(null)}
+      />
+    </>
   );
 }
 
@@ -186,6 +237,7 @@ export default function App() {
           <AuthProvider>
             <CartProvider>
               <AppContent />
+              <OfflineIndicator />
             </CartProvider>
           </AuthProvider>
         </ToastProvider>

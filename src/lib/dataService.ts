@@ -39,7 +39,11 @@ import {
   QUOTATION_STATUSES,
   Quotation,
   ServiceItem,
+  SITE_VISIT_STATUSES,
   SiteContent,
+  SiteVisitBooking,
+  SiteVisitSettings,
+  SiteVisitStatus,
   Testimonial,
 } from '../types/crm';
 import { isSafeUrl, todayIsoDate } from './utils';
@@ -206,6 +210,50 @@ export const orderSchema = z.object({
     .max(30, 'Maximum 30 unique items per order.'),
 });
 
+export const siteVisitSettingsSchema = z.object({
+  enabled: z.boolean(),
+  baseLocationAddress: z.string().trim().min(5, 'Enter the business base address.').max(300),
+  baseLocationLat: z.number().min(-90).max(90),
+  baseLocationLng: z.number().min(-180).max(180),
+  freeRadiusKm: z.number().min(0, 'Free radius cannot be negative.').max(500),
+  chargeMode: z.enum(['per_km', 'fixed']),
+  chargeRate: z.number().min(0, 'Charge rate cannot be negative.').max(1000000),
+  allowManualOverride: z.boolean(),
+  policyNote: z.string().trim().max(500).default(''),
+});
+
+export const siteVisitBookingSchema = z.object({
+  customerName: z.string().trim().min(2, 'Please enter your full name.').max(120),
+  phone: z
+    .string()
+    .trim()
+    .min(7, 'Please enter a valid mobile number.')
+    .max(24)
+    .regex(/^[0-9+()\-\s]+$/, 'Mobile number contains invalid characters.'),
+  siteAddress: z.string().trim().min(5, 'Please enter the site address.').max(400),
+  mapLocationLabel: z.string().trim().max(300).default(''),
+  mapLat: z.number().min(-90).max(90),
+  mapLng: z.number().min(-180).max(180),
+  pincode: z
+    .string()
+    .trim()
+    .min(4, 'Please enter a valid pincode.')
+    .max(12)
+    .regex(/^[a-zA-Z0-9\s\-]+$/, 'Pincode contains invalid characters.'),
+  requiredService: z.string().trim().min(2, 'Select a required service.').max(140),
+  preferredDate: z.string().trim().min(4, 'Choose a preferred visit date.').max(40),
+  preferredTime: z.string().trim().min(2, 'Choose a preferred visit time.').max(60),
+  baseAddressUsed: z.string().trim().min(1).max(300),
+  distanceKm: z.number().min(0).max(5000),
+  durationText: z.string().trim().max(80).default(''),
+  freeRadiusKm: z.number().min(0).max(500),
+  isFreeVisit: z.boolean(),
+  chargeMode: z.enum(['per_km', 'fixed']),
+  chargeRate: z.number().min(0).max(1000000),
+  calculatedCharge: z.number().min(0).max(10000000),
+  finalCharge: z.number().min(0).max(10000000),
+});
+
 export async function logActivity(action: string, module: string): Promise<void> {
   const email = auth.currentUser?.email;
   if (!email) return;
@@ -342,6 +390,26 @@ export async function fetchOrders(maxItems = 150): Promise<CustomerOrder[]> {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CustomerOrder, 'id'>) }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'orders');
+  }
+}
+
+export async function fetchSiteVisitSettings(): Promise<SiteVisitSettings | null> {
+  try {
+    const snap = await getDoc(doc(db, 'site_visit_settings', 'main'));
+    if (!snap.exists()) return null;
+    return snap.data() as SiteVisitSettings;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'site_visit_settings/main');
+  }
+}
+
+export async function fetchSiteVisits(maxItems = 150): Promise<SiteVisitBooking[]> {
+  try {
+    const q = query(collection(db, 'site_visits'), orderBy('createdAt', 'desc'), limit(maxItems));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SiteVisitBooking, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'site_visits');
   }
 }
 
@@ -825,7 +893,16 @@ export async function deleteEnquiry(id: string, customerName: string): Promise<v
 
 export async function placeCustomerOrder(
   input: z.input<typeof orderSchema>
-): Promise<{ id: string; orderNumber: string; totalAmount: number; deliveryFee: number; hasQuoteItems: boolean }> {
+): Promise<{
+  id: string;
+  orderNumber: string;
+  subtotal: number;
+  discountSavings: number;
+  deliveryFee: number;
+  totalAmount: number;
+  hasQuoteItems: boolean;
+  orderDate: string;
+}> {
   const valid = orderSchema.parse(input);
   const items = valid.items.map((it) => {
     const safeUnitPrice = it.priceOnRequest ? 0 : Math.max(0, Math.round(it.unitPrice * 100) / 100);
@@ -855,6 +932,7 @@ export async function placeCustomerOrder(
   const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
   const suffix = String(Math.floor(100000 + Math.random() * 900000));
   const orderNumber = `${valid.orderType === 'Bulk / Corporate' ? 'RS-CORP' : 'RS-ORD'}-${suffix}`;
+  const orderDate = todayIsoDate();
 
   try {
     const ref = await addDoc(collection(db, 'orders'), {
@@ -877,11 +955,20 @@ export async function placeCustomerOrder(
       hasQuoteItems,
       status: 'Pending',
       notes: '',
-      orderDate: todayIsoDate(),
+      orderDate,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    return { id: ref.id, orderNumber, totalAmount, deliveryFee, hasQuoteItems };
+    return {
+      id: ref.id,
+      orderNumber,
+      subtotal,
+      discountSavings,
+      deliveryFee,
+      totalAmount,
+      hasQuoteItems,
+      orderDate,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'orders');
   }
@@ -911,6 +998,112 @@ export async function deleteOrder(id: string, orderNumber: string): Promise<void
     void logActivity(`Deleted order ${orderNumber}`, 'Orders');
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `orders/${id}`);
+  }
+}
+
+export async function saveSiteVisitSettings(
+  input: z.input<typeof siteVisitSettingsSchema>
+): Promise<void> {
+  const valid = siteVisitSettingsSchema.parse(input);
+  try {
+    await setDoc(doc(db, 'site_visit_settings', 'main'), {
+      enabled: valid.enabled,
+      baseLocationAddress: valid.baseLocationAddress,
+      baseLocationLat: Math.round(valid.baseLocationLat * 1000000) / 1000000,
+      baseLocationLng: Math.round(valid.baseLocationLng * 1000000) / 1000000,
+      freeRadiusKm: Math.round(valid.freeRadiusKm * 100) / 100,
+      chargeMode: valid.chargeMode,
+      chargeRate: Math.round(valid.chargeRate * 100) / 100,
+      allowManualOverride: valid.allowManualOverride,
+      policyNote: valid.policyNote,
+      updatedAt: serverTimestamp(),
+    });
+    void logActivity('Updated site visit pricing & radius settings', 'Site Visits');
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'site_visit_settings/main');
+  }
+}
+
+export async function submitSiteVisitBooking(
+  input: z.input<typeof siteVisitBookingSchema>
+): Promise<{ id: string; bookingNumber: string }> {
+  const valid = siteVisitBookingSchema.parse(input);
+  const bookingNumber = `RS-SV-${String(Math.floor(100000 + Math.random() * 900000))}`;
+  try {
+    const ref = await addDoc(collection(db, 'site_visits'), {
+      bookingNumber,
+      customerName: valid.customerName,
+      phone: valid.phone,
+      siteAddress: valid.siteAddress,
+      mapLocationLabel: valid.mapLocationLabel,
+      mapLat: Math.round(valid.mapLat * 1000000) / 1000000,
+      mapLng: Math.round(valid.mapLng * 1000000) / 1000000,
+      pincode: valid.pincode,
+      requiredService: valid.requiredService,
+      preferredDate: valid.preferredDate,
+      preferredTime: valid.preferredTime,
+      baseAddressUsed: valid.baseAddressUsed,
+      distanceKm: Math.round(valid.distanceKm * 100) / 100,
+      durationText: valid.durationText,
+      freeRadiusKm: Math.round(valid.freeRadiusKm * 100) / 100,
+      isFreeVisit: valid.isFreeVisit,
+      chargeMode: valid.chargeMode,
+      chargeRate: Math.round(valid.chargeRate * 100) / 100,
+      calculatedCharge: Math.round(valid.calculatedCharge * 100) / 100,
+      finalCharge: Math.round(valid.finalCharge * 100) / 100,
+      manualOverride: false,
+      chargeApproved: false,
+      status: 'Pending',
+      adminNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { id: ref.id, bookingNumber };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'site_visits');
+  }
+}
+
+export async function updateSiteVisitBooking(
+  id: string,
+  bookingNumber: string,
+  updates: {
+    finalCharge: number;
+    manualOverride: boolean;
+    chargeApproved: boolean;
+    status: SiteVisitStatus;
+    adminNotes: string;
+    preferredDate: string;
+    preferredTime: string;
+  }
+): Promise<void> {
+  if (!SITE_VISIT_STATUSES.includes(updates.status)) {
+    throw new Error('Invalid site visit status.');
+  }
+  const safeFinalCharge = Math.max(0, Math.round((Number(updates.finalCharge) || 0) * 100) / 100);
+  try {
+    await updateDoc(doc(db, 'site_visits', id), {
+      finalCharge: safeFinalCharge,
+      manualOverride: Boolean(updates.manualOverride),
+      chargeApproved: Boolean(updates.chargeApproved),
+      status: updates.status,
+      adminNotes: updates.adminNotes.slice(0, 1500),
+      preferredDate: updates.preferredDate.slice(0, 40),
+      preferredTime: updates.preferredTime.slice(0, 60),
+      updatedAt: serverTimestamp(),
+    });
+    void logActivity(`Updated site visit ${bookingNumber} (${updates.status})`, 'Site Visits');
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `site_visits/${id}`);
+  }
+}
+
+export async function deleteSiteVisitBooking(id: string, bookingNumber: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'site_visits', id));
+    void logActivity(`Deleted site visit ${bookingNumber}`, 'Site Visits');
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `site_visits/${id}`);
   }
 }
 

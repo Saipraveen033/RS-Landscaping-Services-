@@ -368,6 +368,96 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["action", "module", "actorEmail", "createdAt"]
+    },
+    "SiteVisitSettings": {
+      "title": "SiteVisitSettings",
+      "description": "CRM-managed site visit pricing, free radius, and base location rules.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "baseLocationAddress": { "type": "string", "maxLength": 300 },
+        "baseLocationLat": { "type": "number" },
+        "baseLocationLng": { "type": "number" },
+        "freeRadiusKm": { "type": "number" },
+        "chargeMode": { "type": "string", "enum": ["per_km", "fixed"] },
+        "chargeRate": { "type": "number" },
+        "allowManualOverride": { "type": "boolean" },
+        "policyNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "baseLocationAddress",
+        "baseLocationLat",
+        "baseLocationLng",
+        "freeRadiusKm",
+        "chargeMode",
+        "chargeRate",
+        "allowManualOverride",
+        "policyNote",
+        "updatedAt"
+      ]
+    },
+    "SiteVisitBooking": {
+      "title": "SiteVisitBooking",
+      "description": "Customer site visit booking with calculated road distance and transparent fee (PII protected).",
+      "type": "object",
+      "properties": {
+        "bookingNumber": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "siteAddress": { "type": "string", "maxLength": 400 },
+        "mapLocationLabel": { "type": "string", "maxLength": 300 },
+        "mapLat": { "type": "number" },
+        "mapLng": { "type": "number" },
+        "pincode": { "type": "string", "maxLength": 12 },
+        "requiredService": { "type": "string", "maxLength": 140 },
+        "preferredDate": { "type": "string", "maxLength": 40 },
+        "preferredTime": { "type": "string", "maxLength": 60 },
+        "baseAddressUsed": { "type": "string", "maxLength": 300 },
+        "distanceKm": { "type": "number" },
+        "durationText": { "type": "string", "maxLength": 80 },
+        "freeRadiusKm": { "type": "number" },
+        "isFreeVisit": { "type": "boolean" },
+        "chargeMode": { "type": "string", "enum": ["per_km", "fixed"] },
+        "chargeRate": { "type": "number" },
+        "calculatedCharge": { "type": "number" },
+        "finalCharge": { "type": "number" },
+        "manualOverride": { "type": "boolean" },
+        "chargeApproved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Scheduled", "Completed", "Cancelled"] },
+        "adminNotes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingNumber",
+        "customerName",
+        "phone",
+        "siteAddress",
+        "mapLocationLabel",
+        "mapLat",
+        "mapLng",
+        "pincode",
+        "requiredService",
+        "preferredDate",
+        "preferredTime",
+        "baseAddressUsed",
+        "distanceKm",
+        "durationText",
+        "freeRadiusKm",
+        "isFreeVisit",
+        "chargeMode",
+        "chargeRate",
+        "calculatedCharge",
+        "finalCharge",
+        "manualOverride",
+        "chargeApproved",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -381,6 +471,8 @@
     "/purchase_records/{recordId}": { "schema": { "$ref": "#/entities/PurchaseRecord" }, "description": "Inventory purchase logs." },
     "/site_content/{docId}": { "schema": { "$ref": "#/entities/SiteContent" }, "description": "Public website CMS content and settings." },
     "/testimonials/{testimonialId}": { "schema": { "$ref": "#/entities/Testimonial" }, "description": "Client testimonials." },
-    "/activities/{activityId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Admin dashboard recent activities." }
+    "/activities/{activityId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Admin dashboard recent activities." },
+    "/site_visit_settings/{docId}": { "schema": { "$ref": "#/entities/SiteVisitSettings" }, "description": "Public read / admin write site visit pricing policy." },
+    "/site_visits/{visitId}": { "schema": { "$ref": "#/entities/SiteVisitBooking" }, "description": "Customer site visit bookings (public create, admin read/update/delete)." }
   }
 }

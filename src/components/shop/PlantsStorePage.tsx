@@ -19,6 +19,8 @@ import { useToast } from '../Toast';
 import { CartDrawer } from './CartDrawer';
 import { CheckoutModal } from './CheckoutModal';
 import { StoreItemDetail } from './StoreItemDetail';
+import { PWAInstallButton } from '../PWAInstallButton';
+import { MobileBottomNav } from '../public/MobileBottomNav';
 
 export interface UnifiedStoreItem {
   id: string;
@@ -290,7 +292,7 @@ export function PlantsStorePage({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-[#142019]">
+    <div className="min-h-screen bg-[#FAF9F5] text-[#142019] pb-20 md:pb-0">
       {/* Top Announcement Strip (matching Ugaoo reference) */}
       <div className="bg-[#143A28] text-white text-[11px] sm:text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap">
@@ -305,7 +307,7 @@ export function PlantsStorePage({
       </div>
 
       {/* Store Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#D8E2DB]">
+      <header className="sticky top-0 z-40 bg-white border-b border-[#D8E2DB] safe-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
             <button
@@ -362,6 +364,8 @@ export function PlantsStorePage({
                 className="w-full pl-9 pr-3 py-1.5 text-sm border border-[#D8E2DB] rounded-full bg-[#F8FAF8] focus:outline-none focus:ring-2 focus:ring-[#143A28]/20 focus:border-[#143A28]"
               />
             </div>
+
+            <PWAInstallButton compact className="hidden sm:inline-flex" />
 
             <button
               type="button"
@@ -729,7 +733,24 @@ export function PlantsStorePage({
       </AnimatePresence>
 
       <CartDrawer currencySymbol={currency} />
-      <CheckoutModal currencySymbol={currency} whatsappNumber={content.whatsappNumber} />
+      <CheckoutModal
+        currencySymbol={currency}
+        whatsappNumber={content.whatsappNumber}
+        siteContent={content}
+      />
+
+      <MobileBottomNav
+        active="plants"
+        cartCount={itemCount}
+        onGoHome={onBackHome}
+        onGoPlants={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onGoSiteVisit={() => {
+          onBackHome();
+          setTimeout(() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' }), 150);
+        }}
+        onOpenCart={openCart}
+        onOpenAdmin={onOpenAdmin}
+      />
     </div>
   );
 }

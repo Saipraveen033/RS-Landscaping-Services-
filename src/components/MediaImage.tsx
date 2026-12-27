@@ -39,6 +39,7 @@ export function MediaImage({ src, alt, className, fallbackLabel }: MediaImagePro
       onError={() => setFailed(true)}
       className={cn('object-cover', className)}
       loading="lazy"
+      decoding="async"
     />
   );
 }

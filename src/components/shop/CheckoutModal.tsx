@@ -13,17 +13,23 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { PAYMENT_METHODS, PaymentMethod } from '../../types/crm';
+import { DEFAULT_SITE_CONTENT, PAYMENT_METHODS, PaymentMethod, SiteContent } from '../../types/crm';
 import { useCart } from '../../context/CartContext';
 import { placeCustomerOrder } from '../../lib/dataService';
+import {
+  derivePaymentStatus,
+  formatOrderTimestamp,
+  ReceiptOrderData,
+} from '../../lib/receiptDocument';
 import { cn, formatCurrency } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
-import { OrderConfirmation3D, PlacedOrderReceipt } from './OrderConfirmation3D';
+import { CombinedOrderSequence3D } from './CombinedOrderSequence3D';
 
 interface CheckoutModalProps {
   currencySymbol: string;
   whatsappNumber: string;
+  siteContent?: SiteContent;
 }
 
 const CASHFREE_CHANNELS = [
@@ -33,7 +39,7 @@ const CASHFREE_CHANNELS = [
   { id: 'wallet', label: 'Wallets', icon: Wallet, hint: 'Amazon Pay, Paytm, Freecharge' },
 ] as const;
 
-export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalProps) {
+export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: CheckoutModalProps) {
   const { notify } = useToast();
   const {
     items,
@@ -64,7 +70,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
     paymentMethod: 'Cashfree Online (UPI / Card / NetBanking)' as PaymentMethod,
   });
   const [submitting, setSubmitting] = useState(false);
-  const [receipt, setReceipt] = useState<PlacedOrderReceipt | null>(null);
+  const [receiptData, setReceiptData] = useState<ReceiptOrderData | null>(null);
 
   useEffect(() => {
     if (isCheckoutOpen && checkoutOrderType === 'Bulk / Corporate') {
@@ -77,12 +83,13 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
   }, [isCheckoutOpen, checkoutOrderType]);
 
   const handleClose = () => {
-    setReceipt(null);
+    setReceiptData(null);
     closeCheckout();
   };
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || receiptData) return;
     if (items.length === 0) {
       notify('Add at least one plant or product to your cart first.', 'error');
       return;
@@ -115,40 +122,52 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
         })),
       });
 
-      const summaryLines = items
-        .map(
-          (i) =>
-            `${i.quantity}x ${i.name}${i.variantLabel ? ` (${i.variantLabel})` : ''} (${
-              i.priceOnRequest ? 'Quote' : formatCurrency(i.unitPrice * i.quantity, currencySymbol)
-            })`
-        )
-        .join(', ');
+      const { orderTime } = formatOrderTimestamp(new Date());
+      const content = siteContent || DEFAULT_SITE_CONTENT;
+      const website =
+        typeof window !== 'undefined' && window.location.host
+          ? window.location.host
+          : 'rslandscaping.in';
 
-      const itemsSnapshot = items.map((it) => ({
-        name: it.name,
-        quantity: it.quantity,
-        variantLabel: it.variantLabel || '',
-        unitPrice: it.unitPrice,
-        total: it.priceOnRequest ? 0 : it.unitPrice * it.quantity,
-        priceOnRequest: it.priceOnRequest,
-        itemType: it.itemType,
-      }));
-
-      setReceipt({
+      setReceiptData({
         orderNumber: res.orderNumber,
         orderType: checkoutOrderType,
         companyName: checkoutOrderType === 'Bulk / Corporate' ? form.companyName.trim() : '',
+        gstNumber: checkoutOrderType === 'Bulk / Corporate' ? form.gstNumber.trim() : '',
         customerName: form.customerName.trim(),
+        customerPhone: form.customerPhone.trim(),
+        customerEmail: form.customerEmail.trim(),
         deliveryAddress: form.deliveryAddress.trim(),
         city: form.city.trim(),
         pincode: form.pincode.trim(),
-        paymentMethod: form.paymentMethod,
-        totalAmount: res.totalAmount,
+        orderDate: res.orderDate,
+        orderTime,
+        items: items.map((it) => ({
+          name: it.name,
+          variantLabel: it.variantLabel || '',
+          itemType: it.itemType,
+          quantity: it.quantity,
+          unitPrice: it.priceOnRequest ? 0 : it.unitPrice,
+          regularPrice: it.priceOnRequest ? 0 : it.regularPrice,
+          total: it.priceOnRequest ? 0 : Math.round(it.unitPrice * it.quantity * 100) / 100,
+          priceOnRequest: it.priceOnRequest,
+        })),
+        subtotal: res.subtotal,
+        discountSavings: res.discountSavings,
         deliveryFee: res.deliveryFee,
+        totalAmount: res.totalAmount,
         hasQuoteItems: res.hasQuoteItems,
-        itemCount,
-        summaryText: summaryLines,
-        items: itemsSnapshot,
+        paymentMethod: form.paymentMethod,
+        paymentStatus: derivePaymentStatus(form.paymentMethod, 'Pending'),
+        orderStatus: 'Pending',
+        businessName: content.businessName || 'RS LANDSCAPING SERVICES',
+        businessPhone: content.contactPhone || '',
+        businessEmail: content.contactEmail || '',
+        businessAddress: content.businessAddress || '',
+        businessGst: content.gstNumber || '',
+        businessWebsite: website,
+        currencySymbol: currencySymbol || content.currencySymbol || '₹',
+        whatsappNumber: whatsappNumber || content.whatsappNumber || '',
       });
 
       clearCart();
@@ -179,12 +198,10 @@ export function CheckoutModal({ currencySymbol, whatsappNumber }: CheckoutModalP
 
   const isCashfree = form.paymentMethod === 'Cashfree Online (UPI / Card / NetBanking)';
 
-  if (receipt && isCheckoutOpen) {
+  if (receiptData && isCheckoutOpen) {
     return (
-      <OrderConfirmation3D
-        order={receipt}
-        currencySymbol={currencySymbol}
-        whatsappNumber={whatsappNumber}
+      <CombinedOrderSequence3D
+        data={receiptData}
         onClose={handleClose}
       />
     );

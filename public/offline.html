@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#143A28" />
+    <title>Offline — RS Landscaping Services</title>
+    <link rel="icon" type="image/png" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f8faf8;
+        color: #142019;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px);
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: #ffffff;
+        border: 1px solid #d8e2db;
+        border-radius: 20px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 18px 40px -24px rgba(12, 34, 24, 0.25);
+      }
+      .logo {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        border-radius: 16px;
+        border: 1px solid #e7f0ea;
+        padding: 6px;
+        background: #ffffff;
+        margin: 0 auto 20px;
+        display: block;
+      }
+      .badge {
+        display: inline-block;
+        background: #e7f0ea;
+        color: #143a28;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 5px 12px;
+        border-radius: 999px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: 24px;
+        line-height: 1.2;
+        font-weight: 700;
+        color: #0c2218;
+        margin-bottom: 10px;
+      }
+      p {
+        font-size: 15px;
+        line-height: 1.55;
+        color: #5a6b60;
+        margin-bottom: 24px;
+      }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: none;
+        border-radius: 12px;
+        background: #143a28;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.2s ease, transform 0.1s ease;
+      }
+      button:active {
+        transform: scale(0.98);
+        background: #0c2218;
+      }
+      .link {
+        display: inline-block;
+        margin-top: 14px;
+        font-size: 13px;
+        color: #143a28;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .footer {
+        margin-top: 22px;
+        font-size: 12px;
+        color: #7b8d82;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img class="logo" src="/pwa-192x192.png" alt="RS Landscaping Services" />
+      <span class="badge">You're offline</span>
+      <h1>No internet connection</h1>
+      <p>
+        RS Landscaping Services needs an active connection to load live nursery prices, place plant orders, and calculate site visit distances.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try Again</button>
+      <a class="link" href="/">Return to Home</a>
+      <p class="footer">RS Landscaping Services • Bringing Nature Closer to You</p>
+    </main>
+  </body>
+</html>

@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Leaf,
   LogOut,
+  MapPin,
   Menu,
   MessageSquare,
   Package,
@@ -30,6 +31,8 @@ import {
   fetchQuotations,
   fetchServices,
   fetchSiteContent,
+  fetchSiteVisits,
+  fetchSiteVisitSettings,
   fetchTestimonials,
   seedStarterCatalog,
 } from '../../lib/dataService';
@@ -46,10 +49,13 @@ import {
   Quotation,
   ServiceItem,
   SiteContent,
+  SiteVisitBooking,
+  SiteVisitSettings,
   Testimonial,
 } from '../../types/crm';
 import { cn } from '../../lib/utils';
 import { useToast } from '../Toast';
+import { PWAInstallButton } from '../PWAInstallButton';
 import { DashboardOverview } from './DashboardOverview';
 import { PlantsModule } from './PlantsModule';
 import { ProductsModule } from './ProductsModule';
@@ -59,6 +65,7 @@ import { EnquiriesModule } from './EnquiriesModule';
 import { QuotationsModule } from './QuotationsModule';
 import { InventoryModule } from './InventoryModule';
 import { OrdersModule } from './OrdersModule';
+import { SiteVisitsModule } from './SiteVisitsModule';
 import { ContentModule } from './ContentModule';
 import { ReportsModule, SettingsModule } from './ReportsSettingsModule';
 
@@ -76,6 +83,7 @@ const NAV_ITEMS = [
   { id: 'services', label: 'Service Management', icon: Briefcase },
   { id: 'projects', label: 'Project Gallery', icon: ImageIcon },
   { id: 'enquiries', label: 'Customer Enquiries', icon: MessageSquare },
+  { id: 'site_visits', label: 'Site Visits', icon: MapPin },
   { id: 'quotations', label: 'Quotations', icon: FileText },
   { id: 'inventory', label: 'Inventory', icon: Boxes },
   { id: 'content', label: 'Website Content', icon: Globe },
@@ -96,6 +104,8 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
   const [plants, setPlants] = useState<Plant[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [siteVisits, setSiteVisits] = useState<SiteVisitBooking[]>([]);
+  const [siteVisitSettings, setSiteVisitSettings] = useState<SiteVisitSettings | null>(null);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
@@ -108,10 +118,12 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
 
   const loadAll = useCallback(async () => {
     try {
-      const [pl, pr, ord, sv, pj, enq, qt, pu, ac, tm, ad, sc] = await Promise.all([
+      const [pl, pr, ord, svb, svs, sv, pj, enq, qt, pu, ac, tm, ad, sc] = await Promise.all([
         fetchPlants(),
         fetchProducts(),
         fetchOrders().catch(() => [] as CustomerOrder[]),
+        fetchSiteVisits().catch(() => [] as SiteVisitBooking[]),
+        fetchSiteVisitSettings().catch(() => null),
         fetchServices(),
         fetchProjects(true),
         fetchEnquiries(),
@@ -125,6 +137,8 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
       setPlants(pl);
       setProducts(pr);
       setOrders(ord);
+      setSiteVisits(svb);
+      setSiteVisitSettings(svs);
       setServices(sv);
       setProjects(pj);
       setEnquiries(enq);
@@ -205,12 +219,22 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                     {enquiries.filter((e) => e.status === 'New').length}
                   </span>
                 )}
+                {item.id === 'site_visits' && siteVisits.filter((v) => v.status === 'Pending').length > 0 && (
+                  <span className={cn('ml-auto text-xs font-mono tabular-nums', active ? 'text-[#143A28]' : 'text-[#A3CBB0]')}>
+                    {siteVisits.filter((v) => v.status === 'Pending').length}
+                  </span>
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/10 space-y-2">
+          <PWAInstallButton
+            compact
+            label="Install CRM App"
+            className="w-full bg-white/10 text-white border-white/20 hover:bg-white/20"
+          />
           <button
             type="button"
             onClick={() => void logout()}
@@ -226,7 +250,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div className="fixed inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative w-64 max-w-[80vw] bg-[#143A28] text-white flex flex-col h-full">
+          <aside className="relative w-72 max-w-[85vw] bg-[#143A28] text-white flex flex-col h-full safe-top safe-bottom">
             <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/10">
               <div className="bg-white rounded-lg px-2.5 py-1 flex items-center">
                 <img
@@ -260,10 +284,17 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                   </button>
                 );
               })}
+              <div className="pt-2 mt-2 border-t border-white/10">
+                <PWAInstallButton
+                  compact
+                  label="Install CRM App"
+                  className="w-full bg-white/10 text-white border-white/20 hover:bg-white/20"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-white/85 hover:bg-white/10 mt-2 cursor-pointer"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-white/85 hover:bg-white/10 mt-1 cursor-pointer"
               >
                 <LogOut className="w-4 h-4 shrink-0" />
                 <span>Logout</span>
@@ -275,7 +306,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#D8E2DB] px-4 sm:px-8 flex items-center justify-between gap-4 no-print">
+        <header className="sticky top-0 z-30 min-h-16 bg-white border-b border-[#D8E2DB] px-4 sm:px-8 flex items-center justify-between gap-3 safe-top no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -305,7 +336,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto safe-bottom overflow-x-hidden">
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
@@ -332,6 +363,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
               {tab === 'orders' && (
                 <OrdersModule
                   orders={orders}
+                  content={content}
                   currencySymbol={content.currencySymbol || '₹'}
                   onRefresh={handleRefresh}
                 />
@@ -369,6 +401,15 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                     setSeedEnquiryForQuote(enq);
                     setTab('quotations');
                   }}
+                />
+              )}
+              {tab === 'site_visits' && (
+                <SiteVisitsModule
+                  bookings={siteVisits}
+                  settings={siteVisitSettings}
+                  content={content}
+                  currencySymbol={content.currencySymbol || '₹'}
+                  onRefresh={handleRefresh}
                 />
               )}
               {tab === 'quotations' && (
