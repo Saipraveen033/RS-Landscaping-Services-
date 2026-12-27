@@ -1,0 +1,523 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — default deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Primitives
+    // ------------------------------------------------------------------
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified()
+        && (
+          request.auth.token.email == 'chalamalasettisaipraveen07@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isSafeUrl(url) {
+      return url is string
+        && url.size() <= 600
+        && (
+          url == ''
+          || url.matches('^https://.*')
+          || url.matches('^http://.*')
+          || url.matches('^/src/assets/.*')
+        );
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string
+        && phone.size() >= 7
+        && phone.size() <= 24
+        && phone.matches('^[0-9+()\\-\\s]+$');
+    }
+
+    function isValidImageList(imgs, maxLen) {
+      return imgs is list
+        && imgs.size() <= maxLen
+        && (imgs.size() == 0 || isSafeUrl(imgs[0]));
+    }
+
+    function isValidStringList(items, maxLen, maxItemLen) {
+      return items is list
+        && items.size() <= maxLen
+        && (items.size() == 0 || (items[0] is string && items[0].size() <= maxItemLen));
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // ------------------------------------------------------------------
+
+    function isValidAdminUser(d) {
+      return d.uid is string && isValidId(d.uid)
+        && isValidEmail(d.email)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 120
+        && d.role in ['Owner', 'Manager', 'Staff']
+        && d.createdAt is timestamp;
+    }
+
+    function isValidPlantCategory(cat) {
+      return cat in [
+        'Indoor Plants',
+        'Outdoor Plants',
+        'Flowering Plants',
+        'Decorative Plants',
+        'Palm Trees',
+        'Fruit Plants',
+        'Medicinal Plants',
+        'Succulents',
+        'Garden Plants',
+        'Vertical Garden Plants'
+      ];
+    }
+
+    function isValidPlant(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && d.scientificName is string && d.scientificName.size() <= 120
+        && isValidPlantCategory(d.category)
+        && d.description is string && d.description.size() <= 2500
+        && (d.regularPrice is int || d.regularPrice is float) && d.regularPrice >= 0 && d.regularPrice <= 10000000
+        && (d.discountPrice is int || d.discountPrice is float) && d.discountPrice >= 0 && d.discountPrice <= d.regularPrice
+        && (d.stockQuantity is int || d.stockQuantity is float) && d.stockQuantity >= 0 && d.stockQuantity <= 1000000
+        && d.size is string && d.size.size() <= 60
+        && d.careInstructions is string && d.careInstructions.size() <= 1500
+        && d.sunlight is string && d.sunlight.size() <= 120
+        && d.watering is string && d.watering.size() <= 120
+        && isValidImageList(d.images, 8)
+        && d.featured is bool
+        && d.availability in ['Available', 'Out of Stock']
+        && (d.views is int || d.views is float) && d.views >= 0
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidProductCategory(cat) {
+      return cat in [
+        'Plants',
+        'Gardening Equipment',
+        'Fertilizers',
+        'Soil & Potting Mixtures',
+        'Garden Pots',
+        'Irrigation Equipment',
+        'Landscaping Materials',
+        'Decorative Garden Products'
+      ];
+    }
+
+    function isValidProduct(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && d.sku is string && d.sku.size() <= 60
+        && isValidProductCategory(d.category)
+        && d.description is string && d.description.size() <= 2000
+        && (d.regularPrice is int || d.regularPrice is float) && d.regularPrice >= 0 && d.regularPrice <= 10000000
+        && (d.discountPrice is int || d.discountPrice is float) && d.discountPrice >= 0 && d.discountPrice <= d.regularPrice
+        && (d.stockQuantity is int || d.stockQuantity is float) && d.stockQuantity >= 0 && d.stockQuantity <= 1000000
+        && d.unit is string && d.unit.size() <= 40
+        && isValidImageList(d.images, 6)
+        && d.featured is bool
+        && d.availability in ['Available', 'Out of Stock']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidService(d) {
+      return d.title is string && d.title.size() >= 2 && d.title.size() <= 120
+        && d.description is string && d.description.size() <= 2000
+        && (d.startingPrice is int || d.startingPrice is float) && d.startingPrice >= 0 && d.startingPrice <= 100000000
+        && d.pricingUnit is string && d.pricingUnit.size() <= 60
+        && isValidStringList(d.packages, 6, 120)
+        && isSafeUrl(d.imageUrl)
+        && isSafeUrl(d.videoUrl)
+        && d.enabled is bool
+        && d.featured is bool
+        && (d.views is int || d.views is float) && d.views >= 0
+        && (d.sortOrder is int || d.sortOrder is float) && d.sortOrder >= 0 && d.sortOrder <= 1000
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidProject(d) {
+      return d.title is string && d.title.size() >= 2 && d.title.size() <= 140
+        && d.description is string && d.description.size() <= 2000
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 80
+        && d.location is string && d.location.size() <= 120
+        && isSafeUrl(d.imageUrl)
+        && isSafeUrl(d.beforeImageUrl)
+        && isSafeUrl(d.afterImageUrl)
+        && isSafeUrl(d.videoUrl)
+        && d.published is bool
+        && d.completedDate is string && d.completedDate.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(d) {
+      return d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && isValidPhone(d.phone)
+        && isValidEmail(d.email)
+        && d.location is string && d.location.size() <= 160
+        && d.requiredService is string && d.requiredService.size() <= 140
+        && d.projectDescription is string && d.projectDescription.size() <= 2000
+        && d.status in ['New', 'Contacted', 'Quotation Sent', 'Negotiation', 'Confirmed', 'Completed', 'Cancelled']
+        && d.notes is string && d.notes.size() <= 2000
+        && d.assignedTo is string && d.assignedTo.size() <= 120
+        && d.enquiryDate is string && d.enquiryDate.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(d) {
+      return d.quoteNumber is string && d.quoteNumber.size() >= 1 && d.quoteNumber.size() <= 40
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && isValidPhone(d.customerPhone)
+        && (d.customerEmail == '' || isValidEmail(d.customerEmail))
+        && d.customerLocation is string && d.customerLocation.size() <= 160
+        && d.items is list && d.items.size() <= 30
+        && (d.items.size() == 0 || d.items[0] is map)
+        && (d.labourCharges is int || d.labourCharges is float) && d.labourCharges >= 0
+        && (d.transportationCharges is int || d.transportationCharges is float) && d.transportationCharges >= 0
+        && (d.additionalCosts is int || d.additionalCosts is float) && d.additionalCosts >= 0
+        && (d.gstPercent is int || d.gstPercent is float) && d.gstPercent >= 0 && d.gstPercent <= 50
+        && (d.subtotal is int || d.subtotal is float) && d.subtotal >= 0
+        && (d.gstAmount is int || d.gstAmount is float) && d.gstAmount >= 0
+        && (d.finalAmount is int || d.finalAmount is float) && d.finalAmount >= 0
+        && d.status in ['Draft', 'Sent', 'Approved', 'Rejected', 'Converted']
+        && d.notes is string && d.notes.size() <= 1500
+        && d.validUntil is string && d.validUntil.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseRecord(d) {
+      return d.itemType in ['Plant', 'Product']
+        && isValidId(d.itemId)
+        && d.itemName is string && d.itemName.size() >= 1 && d.itemName.size() <= 140
+        && d.supplier is string && d.supplier.size() <= 120
+        && (d.quantity is int || d.quantity is float) && d.quantity > 0 && d.quantity <= 1000000
+        && (d.unitCost is int || d.unitCost is float) && d.unitCost >= 0
+        && (d.totalCost is int || d.totalCost is float) && d.totalCost >= 0
+        && d.purchaseDate is string && d.purchaseDate.size() <= 40
+        && d.notes is string && d.notes.size() <= 500
+        && d.createdAt is timestamp;
+    }
+
+    function isValidSiteContent(d) {
+      return d.heroHeading is string && d.heroHeading.size() >= 2 && d.heroHeading.size() <= 180
+        && d.heroSubheading is string && d.heroSubheading.size() <= 400
+        && isSafeUrl(d.heroBannerUrl)
+        && d.companyDescription is string && d.companyDescription.size() <= 1500
+        && d.aboutTitle is string && d.aboutTitle.size() <= 160
+        && d.aboutBody is string && d.aboutBody.size() <= 3000
+        && d.contactPhone is string && d.contactPhone.size() <= 30
+        && d.whatsappNumber is string && d.whatsappNumber.size() <= 30
+        && (d.contactEmail == '' || isValidEmail(d.contactEmail))
+        && d.businessAddress is string && d.businessAddress.size() <= 300
+        && isSafeUrl(d.instagramUrl)
+        && isSafeUrl(d.facebookUrl)
+        && isSafeUrl(d.youtubeUrl)
+        && d.businessName is string && d.businessName.size() >= 1 && d.businessName.size() <= 120
+        && d.gstNumber is string && d.gstNumber.size() <= 40
+        && (d.defaultGstPercent is int || d.defaultGstPercent is float) && d.defaultGstPercent >= 0 && d.defaultGstPercent <= 50
+        && d.currencySymbol is string && d.currencySymbol.size() >= 1 && d.currencySymbol.size() <= 8
+        && d.yearsExperience is string && d.yearsExperience.size() <= 20
+        && d.completedGardens is string && d.completedGardens.size() <= 20
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidTestimonial(d) {
+      return d.clientName is string && d.clientName.size() >= 2 && d.clientName.size() <= 100
+        && d.clientRole is string && d.clientRole.size() <= 120
+        && d.quote is string && d.quote.size() >= 5 && d.quote.size() <= 800
+        && d.projectType is string && d.projectType.size() <= 100
+        && d.createdAt is timestamp;
+    }
+
+    function isValidActivity(d) {
+      return d.action is string && d.action.size() >= 1 && d.action.size() <= 160
+        && d.module is string && d.module.size() >= 1 && d.module.size() <= 60
+        && isValidEmail(d.actorEmail)
+        && d.createdAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.orderNumber is string && d.orderNumber.size() >= 4 && d.orderNumber.size() <= 40
+        && d.orderType in ['Retail', 'Bulk / Corporate']
+        && d.companyName is string && d.companyName.size() <= 160
+        && d.gstNumber is string && d.gstNumber.size() <= 40
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && isValidPhone(d.customerPhone)
+        && (d.customerEmail == '' || isValidEmail(d.customerEmail))
+        && d.deliveryAddress is string && d.deliveryAddress.size() >= 5 && d.deliveryAddress.size() <= 400
+        && d.city is string && d.city.size() >= 2 && d.city.size() <= 80
+        && d.pincode is string && d.pincode.size() >= 4 && d.pincode.size() <= 12
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 30
+        && d.items[0] is map
+        && d.paymentMethod in [
+          'Cashfree Online (UPI / Card / NetBanking)',
+          'Cash on Delivery',
+          'UPI on Delivery',
+          'Corporate Invoice / Quote'
+        ]
+        && (d.subtotal is int || d.subtotal is float) && d.subtotal >= 0 && d.subtotal <= 50000000
+        && (d.discountSavings is int || d.discountSavings is float) && d.discountSavings >= 0 && d.discountSavings <= 50000000
+        && (d.deliveryFee is int || d.deliveryFee is float) && d.deliveryFee >= 0 && d.deliveryFee <= 50000
+        && (d.totalAmount is int || d.totalAmount is float) && d.totalAmount >= 0 && d.totalAmount <= 50050000
+        && d.hasQuoteItems is bool
+        && d.status in ['Pending', 'Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled']
+        && d.notes is string && d.notes.size() <= 1500
+        && d.orderDate is string && d.orderDate.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Match Rules
+    // ------------------------------------------------------------------
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'name', 'role', 'createdAt'])
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email']);
+      allow delete: if isValidId(uid) && isAdmin() && request.auth.uid != uid;
+    }
+
+    match /plants/{plantId} {
+      allow get: if isValidId(plantId);
+      allow list: if true;
+      allow create: if isValidId(plantId) && isAdmin() && isValidPlant(incoming())
+        && incoming().keys().hasAll(['name', 'scientificName', 'category', 'description', 'regularPrice', 'discountPrice', 'stockQuantity', 'size', 'careInstructions', 'sunlight', 'watering', 'images', 'featured', 'availability', 'views', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'scientificName', 'category', 'description', 'regularPrice', 'discountPrice', 'stockQuantity', 'size', 'careInstructions', 'sunlight', 'watering', 'images', 'featured', 'availability', 'views', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(plantId) && isAdmin() && isValidPlant(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'scientificName', 'category', 'description', 'regularPrice',
+          'discountPrice', 'stockQuantity', 'size', 'careInstructions',
+          'sunlight', 'watering', 'images', 'featured', 'availability', 'views', 'updatedAt'
+        ]);
+      allow delete: if isValidId(plantId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
+        && incoming().keys().hasAll(['name', 'sku', 'category', 'description', 'regularPrice', 'discountPrice', 'stockQuantity', 'unit', 'images', 'featured', 'availability', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'sku', 'category', 'description', 'regularPrice', 'discountPrice', 'stockQuantity', 'unit', 'images', 'featured', 'availability', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'sku', 'category', 'description', 'regularPrice',
+          'discountPrice', 'stockQuantity', 'unit', 'images', 'featured',
+          'availability', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) && isAdmin() && isValidService(incoming())
+        && incoming().keys().hasAll(['title', 'description', 'startingPrice', 'pricingUnit', 'packages', 'imageUrl', 'videoUrl', 'enabled', 'featured', 'views', 'sortOrder', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'description', 'startingPrice', 'pricingUnit', 'packages', 'imageUrl', 'videoUrl', 'enabled', 'featured', 'views', 'sortOrder', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isAdmin() && isValidService(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'startingPrice', 'pricingUnit', 'packages',
+          'imageUrl', 'videoUrl', 'enabled', 'featured', 'views', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(projectId) && isAdmin() && isValidProject(incoming())
+        && incoming().keys().hasAll(['title', 'description', 'category', 'location', 'imageUrl', 'beforeImageUrl', 'afterImageUrl', 'videoUrl', 'published', 'completedDate', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'description', 'category', 'location', 'imageUrl', 'beforeImageUrl', 'afterImageUrl', 'videoUrl', 'published', 'completedDate', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isAdmin() && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'location', 'imageUrl',
+          'beforeImageUrl', 'afterImageUrl', 'videoUrl', 'published',
+          'completedDate', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming())
+        && incoming().keys().hasAll(['customerName', 'phone', 'email', 'location', 'requiredService', 'projectDescription', 'status', 'notes', 'assignedTo', 'enquiryDate', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['customerName', 'phone', 'email', 'location', 'requiredService', 'projectDescription', 'status', 'notes', 'assignedTo', 'enquiryDate', 'createdAt', 'updatedAt'])
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && incoming().assignedTo == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId) && isAdmin() && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName', 'phone', 'email', 'location', 'requiredService',
+          'projectDescription', 'status', 'notes', 'assignedTo', 'updatedAt'
+        ]);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(quotationId) && isAdmin() && isValidQuotation(incoming())
+        && incoming().keys().hasAll(['quoteNumber', 'customerName', 'customerPhone', 'customerEmail', 'customerLocation', 'items', 'labourCharges', 'transportationCharges', 'additionalCosts', 'gstPercent', 'subtotal', 'gstAmount', 'finalAmount', 'status', 'notes', 'validUntil', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['quoteNumber', 'customerName', 'customerPhone', 'customerEmail', 'customerLocation', 'items', 'labourCharges', 'transportationCharges', 'additionalCosts', 'gstPercent', 'subtotal', 'gstAmount', 'finalAmount', 'status', 'notes', 'validUntil', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId) && isAdmin() && isValidQuotation(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'quoteNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'customerLocation', 'items', 'labourCharges', 'transportationCharges',
+          'additionalCosts', 'gstPercent', 'subtotal', 'gstAmount', 'finalAmount',
+          'status', 'notes', 'validUntil', 'updatedAt'
+        ]);
+      allow delete: if isValidId(quotationId) && isAdmin();
+    }
+
+    match /purchase_records/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(recordId) && isAdmin() && isValidPurchaseRecord(incoming())
+        && incoming().keys().hasAll(['itemType', 'itemId', 'itemName', 'supplier', 'quantity', 'unitCost', 'totalCost', 'purchaseDate', 'notes', 'createdAt'])
+        && incoming().keys().hasOnly(['itemType', 'itemId', 'itemName', 'supplier', 'quantity', 'unitCost', 'totalCost', 'purchaseDate', 'notes', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /site_content/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'main' && isAdmin() && isValidSiteContent(incoming())
+        && incoming().keys().hasAll(['heroHeading', 'heroSubheading', 'heroBannerUrl', 'companyDescription', 'aboutTitle', 'aboutBody', 'contactPhone', 'whatsappNumber', 'contactEmail', 'businessAddress', 'instagramUrl', 'facebookUrl', 'youtubeUrl', 'businessName', 'gstNumber', 'defaultGstPercent', 'currencySymbol', 'yearsExperience', 'completedGardens', 'updatedAt'])
+        && incoming().keys().hasOnly(['heroHeading', 'heroSubheading', 'heroBannerUrl', 'companyDescription', 'aboutTitle', 'aboutBody', 'contactPhone', 'whatsappNumber', 'contactEmail', 'businessAddress', 'instagramUrl', 'facebookUrl', 'youtubeUrl', 'businessName', 'gstNumber', 'defaultGstPercent', 'currencySymbol', 'yearsExperience', 'completedGardens', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && docId == 'main' && isAdmin() && isValidSiteContent(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroHeading', 'heroSubheading', 'heroBannerUrl', 'companyDescription',
+          'aboutTitle', 'aboutBody', 'contactPhone', 'whatsappNumber',
+          'contactEmail', 'businessAddress', 'instagramUrl', 'facebookUrl',
+          'youtubeUrl', 'businessName', 'gstNumber', 'defaultGstPercent',
+          'currencySymbol', 'yearsExperience', 'completedGardens', 'updatedAt'
+        ]);
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId);
+      allow list: if true;
+      allow create: if isValidId(testimonialId) && isAdmin() && isValidTestimonial(incoming())
+        && incoming().keys().hasAll(['clientName', 'clientRole', 'quote', 'projectType', 'createdAt'])
+        && incoming().keys().hasOnly(['clientName', 'clientRole', 'quote', 'projectType', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(testimonialId) && isAdmin() && isValidTestimonial(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'clientRole', 'quote', 'projectType']);
+      allow delete: if isValidId(testimonialId) && isAdmin();
+    }
+
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(activityId) && isAdmin() && isValidActivity(incoming())
+        && incoming().keys().hasAll(['action', 'module', 'actorEmail', 'createdAt'])
+        && incoming().keys().hasOnly(['action', 'module', 'actorEmail', 'createdAt'])
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming())
+        && incoming().keys().hasAll([
+          'orderNumber', 'orderType', 'companyName', 'gstNumber',
+          'customerName', 'customerPhone', 'customerEmail',
+          'deliveryAddress', 'city', 'pincode', 'items', 'paymentMethod',
+          'subtotal', 'discountSavings', 'deliveryFee', 'totalAmount',
+          'hasQuoteItems', 'status', 'notes', 'orderDate', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'orderNumber', 'orderType', 'companyName', 'gstNumber',
+          'customerName', 'customerPhone', 'customerEmail',
+          'deliveryAddress', 'city', 'pincode', 'items', 'paymentMethod',
+          'subtotal', 'discountSavings', 'deliveryFee', 'totalAmount',
+          'hasQuoteItems', 'status', 'notes', 'orderDate', 'createdAt', 'updatedAt'
+        ])
+        && incoming().status == 'Pending'
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}

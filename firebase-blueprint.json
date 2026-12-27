@@ -1,0 +1,386 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized CRM administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["Owner", "Manager", "Staff"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt"]
+    },
+    "Plant": {
+      "title": "Plant",
+      "description": "Botanical plant catalog item managed in CRM and displayed publicly.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "scientificName": { "type": "string", "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Indoor Plants",
+            "Outdoor Plants",
+            "Flowering Plants",
+            "Decorative Plants",
+            "Palm Trees",
+            "Fruit Plants",
+            "Medicinal Plants",
+            "Succulents",
+            "Garden Plants",
+            "Vertical Garden Plants"
+          ]
+        },
+        "description": { "type": "string", "maxLength": 2500 },
+        "regularPrice": { "type": "number" },
+        "discountPrice": { "type": "number" },
+        "stockQuantity": { "type": "number" },
+        "size": { "type": "string", "maxLength": 60 },
+        "careInstructions": { "type": "string", "maxLength": 1500 },
+        "sunlight": { "type": "string", "maxLength": 120 },
+        "watering": { "type": "string", "maxLength": 120 },
+        "images": { "type": "array", "description": "Max 8 image URLs" },
+        "featured": { "type": "boolean" },
+        "availability": { "type": "string", "enum": ["Available", "Out of Stock"] },
+        "views": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "scientificName",
+        "category",
+        "description",
+        "regularPrice",
+        "discountPrice",
+        "stockQuantity",
+        "size",
+        "careInstructions",
+        "sunlight",
+        "watering",
+        "images",
+        "featured",
+        "availability",
+        "views",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Landscaping supply, equipment, soil, fertilizer, or decorative product.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sku": { "type": "string", "maxLength": 60 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Plants",
+            "Gardening Equipment",
+            "Fertilizers",
+            "Soil & Potting Mixtures",
+            "Garden Pots",
+            "Irrigation Equipment",
+            "Landscaping Materials",
+            "Decorative Garden Products"
+          ]
+        },
+        "description": { "type": "string", "maxLength": 2000 },
+        "regularPrice": { "type": "number" },
+        "discountPrice": { "type": "number" },
+        "stockQuantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "images": { "type": "array", "description": "Max 6 image URLs" },
+        "featured": { "type": "boolean" },
+        "availability": { "type": "string", "enum": ["Available", "Out of Stock"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "sku",
+        "category",
+        "description",
+        "regularPrice",
+        "discountPrice",
+        "stockQuantity",
+        "unit",
+        "images",
+        "featured",
+        "availability",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Landscaping service offering with pricing and packages.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "startingPrice": { "type": "number" },
+        "pricingUnit": { "type": "string", "maxLength": 60 },
+        "packages": { "type": "array", "description": "Max 6 package labels" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "enabled": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "views": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "startingPrice",
+        "pricingUnit",
+        "packages",
+        "imageUrl",
+        "videoUrl",
+        "enabled",
+        "featured",
+        "views",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Completed landscaping project showcase with before/after media.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "beforeImageUrl": { "type": "string", "maxLength": 600 },
+        "afterImageUrl": { "type": "string", "maxLength": 600 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "published": { "type": "boolean" },
+        "completedDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "location",
+        "imageUrl",
+        "beforeImageUrl",
+        "afterImageUrl",
+        "videoUrl",
+        "published",
+        "completedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer lead enquiry submitted from the public website (PII protected).",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "requiredService": { "type": "string", "maxLength": 140 },
+        "projectDescription": { "type": "string", "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Quotation Sent", "Negotiation", "Confirmed", "Completed", "Cancelled"]
+        },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "assignedTo": { "type": "string", "maxLength": 120 },
+        "enquiryDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerName",
+        "phone",
+        "email",
+        "location",
+        "requiredService",
+        "projectDescription",
+        "status",
+        "notes",
+        "assignedTo",
+        "enquiryDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Client quotation document with itemized charges and GST.",
+      "type": "object",
+      "properties": {
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerLocation": { "type": "string", "maxLength": 160 },
+        "items": { "type": "array", "description": "Max 30 line items" },
+        "labourCharges": { "type": "number" },
+        "transportationCharges": { "type": "number" },
+        "additionalCosts": { "type": "number" },
+        "gstPercent": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "finalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Approved", "Rejected", "Converted"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "validUntil": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "quoteNumber",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "customerLocation",
+        "items",
+        "labourCharges",
+        "transportationCharges",
+        "additionalCosts",
+        "gstPercent",
+        "subtotal",
+        "gstAmount",
+        "finalAmount",
+        "status",
+        "notes",
+        "validUntil",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Inventory restock purchase log.",
+      "type": "object",
+      "properties": {
+        "itemType": { "type": "string", "enum": ["Plant", "Product"] },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "itemName": { "type": "string", "maxLength": 140 },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "purchaseDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "itemType",
+        "itemId",
+        "itemName",
+        "supplier",
+        "quantity",
+        "unitCost",
+        "totalCost",
+        "purchaseDate",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Editable public website CMS content and business settings.",
+      "type": "object",
+      "properties": {
+        "heroHeading": { "type": "string", "maxLength": 180 },
+        "heroSubheading": { "type": "string", "maxLength": 400 },
+        "heroBannerUrl": { "type": "string", "maxLength": 600 },
+        "companyDescription": { "type": "string", "maxLength": 1500 },
+        "aboutTitle": { "type": "string", "maxLength": 160 },
+        "aboutBody": { "type": "string", "maxLength": 3000 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "businessAddress": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "gstNumber": { "type": "string", "maxLength": 40 },
+        "defaultGstPercent": { "type": "number" },
+        "currencySymbol": { "type": "string", "maxLength": 8 },
+        "yearsExperience": { "type": "string", "maxLength": 20 },
+        "completedGardens": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "heroHeading",
+        "heroSubheading",
+        "heroBannerUrl",
+        "companyDescription",
+        "aboutTitle",
+        "aboutBody",
+        "contactPhone",
+        "whatsappNumber",
+        "contactEmail",
+        "businessAddress",
+        "instagramUrl",
+        "facebookUrl",
+        "youtubeUrl",
+        "businessName",
+        "gstNumber",
+        "defaultGstPercent",
+        "currencySymbol",
+        "yearsExperience",
+        "completedGardens",
+        "updatedAt"
+      ]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Attributable client testimonial shown on public site.",
+      "type": "object",
+      "properties": {
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientRole": { "type": "string", "maxLength": 120 },
+        "quote": { "type": "string", "maxLength": 800 },
+        "projectType": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientName", "clientRole", "quote", "projectType", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Recent CRM admin activity log entry.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 160 },
+        "module": { "type": "string", "maxLength": 60 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "module", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Authorized admin accounts." },
+    "/plants/{plantId}": { "schema": { "$ref": "#/entities/Plant" }, "description": "Public plant catalog managed by admin." },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Public landscaping products catalog." },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/Service" }, "description": "Landscaping services and packages." },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/Project" }, "description": "Project gallery items (public when published)." },
+    "/enquiries/{enquiryId}": { "schema": { "$ref": "#/entities/Enquiry" }, "description": "Customer enquiries (public create, admin read/update)." },
+    "/quotations/{quotationId}": { "schema": { "$ref": "#/entities/Quotation" }, "description": "Admin quotations with GST." },
+    "/purchase_records/{recordId}": { "schema": { "$ref": "#/entities/PurchaseRecord" }, "description": "Inventory purchase logs." },
+    "/site_content/{docId}": { "schema": { "$ref": "#/entities/SiteContent" }, "description": "Public website CMS content and settings." },
+    "/testimonials/{testimonialId}": { "schema": { "$ref": "#/entities/Testimonial" }, "description": "Client testimonials." },
+    "/activities/{activityId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Admin dashboard recent activities." }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RS Landscaping Services",
+  "description": "Public botanical website and complete CRM admin dashboard for RS Landscaping Services to manage plants, products, services, projects, customer enquiries, quotations, inventory, and website content.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
