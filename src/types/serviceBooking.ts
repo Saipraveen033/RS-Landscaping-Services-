@@ -185,6 +185,25 @@ export const CORE_SERVICE_CATEGORIES: ServiceCatalogCategory[] = [
   },
 ];
 
+export function doesServiceMatchCategory(serviceTitle: string, categoryId: string): boolean {
+  const t = (serviceTitle || '').toLowerCase();
+  if (!t) return false;
+  switch (categoryId) {
+    case 'garden-maintenance':
+      return t.includes('garden maintenance') || t.includes('landscaping maintenance');
+    case 'grass-cutting':
+      return t.includes('grass cutting') || t.includes('lawn');
+    case 'green-wall':
+      return t.includes('green wall') || t.includes('vertical garden');
+    case 'drip-irrigation':
+      return t.includes('drip') || t.includes('irrigation');
+    case 'pest-control':
+      return t.includes('pest');
+    default:
+      return false;
+  }
+}
+
 export interface WorkerProfile {
   id: string;
   name: string;

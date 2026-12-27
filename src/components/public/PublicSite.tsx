@@ -2,18 +2,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  CalendarCheck,
   CheckCircle2,
+  Headphones,
+  Leaf,
   Mail,
   MapPin,
   Menu,
   MessageCircle,
   Minus,
+  Navigation,
+  Package,
   Pause,
   Phone,
   Play,
   Plus,
   Search,
   ShoppingCart,
+  UserCheck,
   Volume2,
   VolumeX,
   X,
@@ -32,6 +38,8 @@ import {
 } from '../../types/crm';
 import { submitPublicEnquiry } from '../../lib/dataService';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
+import { useCustomerProfile } from '../../context/CustomerProfileContext';
 import { buildWhatsAppUrl, cn, formatCurrency, isSafeUrl } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
@@ -86,6 +94,17 @@ export function PublicSite({
   onClearPreviewPlant,
 }: PublicSiteProps) {
   const { notify } = useToast();
+  const { user } = useAuth();
+  const { profile, extras, defaultAddress } = useCustomerProfile();
+  const firstName = (profile?.displayName || user?.displayName || '').trim().split(/\s+/)[0];
+  const openAccountTab = (targetTab: 'bookings' | 'orders' | 'support' | 'profile') => {
+    try {
+      sessionStorage.setItem('rs_account_tab', targetTab);
+    } catch {
+      // ignore
+    }
+    onOpenAccount();
+  };
   const {
     itemCount,
     openCart,
@@ -265,7 +284,7 @@ export function PublicSite({
           scrolled ? 'glass-nav-scrolled' : 'glass-nav'
         )}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Brand logo */}
           <a
             href="#top"
@@ -275,12 +294,12 @@ export function PublicSite({
             <img
               src="/assets/aistudio/Premium_RS_Landscaping_Logo_e2586ade.png"
               alt={content.businessName}
-              className="h-12 w-auto object-contain mix-blend-multiply"
+              className="h-11 w-auto object-contain mix-blend-multiply"
             />
           </a>
 
-          {/* Zone 2: concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-[#45564C]">
+          {/* Zone 2: Clean zero-hassle nav links */}
+          <nav className="hidden md:flex items-center gap-4 lg:gap-5 text-sm font-medium text-[#45564C]">
             <button
               type="button"
               onClick={onOpenServices}
@@ -290,48 +309,69 @@ export function PublicSite({
             </button>
             <button
               type="button"
-              onClick={() => onBookWorker()}
-              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Book Workers
-            </button>
-            <button
-              type="button"
               onClick={onOpenStore}
-              className="text-[#143A28] font-semibold hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Plants Store
             </button>
-            <a href="#site-visit" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Site Visit
-            </a>
             <button
               type="button"
-              onClick={onOpenAccount}
+              onClick={() => openAccountTab('orders')}
               className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              My Bookings
+              My Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => openAccountTab('bookings')}
+              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Track Service
+            </button>
+            <button
+              type="button"
+              onClick={() => openAccountTab('support')}
+              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Support
             </button>
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-[#6B7F72] hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Admin
             </button>
           </nav>
 
-          {/* Zone 3: Install App + Cart Button + Primary CTA */}
+          {/* Zone 3: Saved Customer Pill + Cart + Book Service */}
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton compact className="hidden lg:inline-flex" />
+            <PWAInstallButton compact className="hidden xl:inline-flex" />
+            <button
+              type="button"
+              onClick={() => openAccountTab(user ? 'profile' : 'bookings')}
+              aria-label="Customer profile and bookings"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D8E2DB] bg-white/80 text-[#174D35] text-xs font-semibold hover:bg-[#DDF2E2]/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {extras.photoUrl || user?.photoURL ? (
+                <img
+                  src={extras.photoUrl || user?.photoURL || ''}
+                  alt={firstName || 'Profile'}
+                  className="w-5 h-5 rounded-full object-cover"
+                />
+              ) : (
+                <UserCheck className="w-4 h-4 text-[#258653]" />
+              )}
+              <span>{firstName ? firstName : 'Sign In'}</span>
+            </button>
             <button
               type="button"
               onClick={openCart}
               aria-label={`Open shopping cart with ${itemCount} items`}
-              className="liquid-btn relative inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-white/80 bg-white/70 text-[#14221A] text-sm font-medium hover:bg-white/90 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="liquid-btn relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/80 bg-white/75 text-[#14221A] text-sm font-medium hover:bg-white/95 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingCart className="w-4 h-4 text-[#174D35]" />
-              <span className="hidden sm:inline">Cart</span>
+              <span className="hidden lg:inline">Cart</span>
               {itemCount > 0 && (
                 <motion.span
                   key={itemCount}
@@ -347,9 +387,9 @@ export function PublicSite({
             <button
               type="button"
               onClick={() => onBookService()}
-              className="liquid-btn hidden sm:inline-flex items-center px-4 py-2 rounded-xl bg-[#174D35] text-white text-sm font-medium hover:bg-[#1E6344] shadow-[0_8px_20px_-8px_rgba(23,77,53,0.55)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="liquid-btn hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#174D35] text-white text-sm font-semibold hover:bg-[#1E6344] shadow-[0_8px_20px_-8px_rgba(23,77,53,0.55)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Book Service
+              Book a Service
             </button>
             <button
               type="button"
@@ -535,6 +575,108 @@ export function PublicSite({
           </div>
         </section>
 
+        {/* Zero-Hassle Customer Quick Hub */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-4">
+          <div className="glass-panel p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#174D35]">
+                  {firstName ? `Welcome back, ${firstName}` : 'Quick Customer Actions'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#52665A]">
+                  {defaultAddress
+                    ? `Saved location: ${defaultAddress.address.slice(0, 65)}${defaultAddress.address.length > 65 ? '…' : ''}`
+                    : 'Everything you need — one tap away.'}
+                </p>
+              </div>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => openAccountTab('profile')}
+                  className="text-xs font-semibold text-[#258653] hover:underline cursor-pointer w-fit"
+                >
+                  Edit saved details
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+              {[
+                {
+                  label: 'Explore Services',
+                  desc: 'Browse packages',
+                  icon: Leaf,
+                  onClick: onOpenServices,
+                  accent: false,
+                },
+                {
+                  label: 'Book a Service',
+                  desc: '1-minute booking',
+                  icon: CalendarCheck,
+                  onClick: () => onBookService(),
+                  accent: true,
+                },
+                {
+                  label: 'My Orders',
+                  desc: 'Plant orders',
+                  icon: Package,
+                  onClick: () => openAccountTab('orders'),
+                  accent: false,
+                },
+                {
+                  label: 'Track My Service',
+                  desc: 'Live progress',
+                  icon: Navigation,
+                  onClick: () => openAccountTab('bookings'),
+                  accent: false,
+                },
+                {
+                  label: 'Customer Support',
+                  desc: 'Call / WhatsApp',
+                  icon: Headphones,
+                  onClick: () => openAccountTab('support'),
+                  accent: false,
+                },
+              ].map((action) => {
+                const Icon = action.icon;
+                return (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={action.onClick}
+                    className={cn(
+                      'rounded-2xl p-3.5 sm:p-4 text-left flex flex-col gap-2 transition-all active:scale-[0.98] cursor-pointer border',
+                      action.accent
+                        ? 'bg-[#174D35] border-[#174D35] text-white shadow-md hover:bg-[#258653]'
+                        : 'bg-white/90 border-[#D8E2DB] text-[#174D35] hover:border-[#72B879] hover:bg-[#F5F8F4]'
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
+                        action.accent ? 'bg-white/15 text-white' : 'bg-[#DDF2E2] text-[#174D35]'
+                      )}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold leading-snug">{action.label}</p>
+                      <p
+                        className={cn(
+                          'text-[10px] sm:text-xs',
+                          action.accent ? 'text-[#DDF2E2]' : 'text-[#52665A]'
+                        )}
+                      >
+                        {action.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Isometric 3D Signature Experience Showcase */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 md:py-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-9">
@@ -623,7 +765,7 @@ export function PublicSite({
 
         {/* On-Demand Services, Gardening Professionals & Booking Workflow */}
         <ServicesBookingShowcase
-          services={enabledServices}
+          services={services}
           workers={workers}
           currencySymbol={currency}
           onBookService={(id) => onBookService(id)}
@@ -647,47 +789,49 @@ export function PublicSite({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {enabledServices.map((service, idx) => (
                 <article
                   key={service.id}
-                  className="group grid grid-cols-1 sm:grid-cols-12 rounded-xl overflow-hidden border border-[#D8E2DB] bg-[#F8FAF8]"
+                  className="group flex flex-col rounded-xl overflow-hidden border border-[#D8E2DB] bg-[#F8FAF8]"
                 >
-                  <div className="sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:min-h-[220px] bg-white overflow-hidden">
+                  <div className="aspect-[4/3] w-full bg-white overflow-hidden">
                     <MediaImage
                       src={service.imageUrl}
                       alt={service.title}
                       fallbackLabel={service.title}
-                      className="w-full h-full group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   </div>
-                  <div className="sm:col-span-7 p-6 flex flex-col justify-between gap-4">
-                    <div className="space-y-2.5">
-                      <p className="text-xs text-[#5A6B60] tabular-nums">
+                  <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5 sm:space-y-2">
+                      <p className="text-[10px] sm:text-xs text-[#5A6B60] tabular-nums truncate">
                         {String(idx + 1).padStart(2, '0')}. Landscaping Service
                         {service.featured && ' · Featured'}
                       </p>
-                      <h3 className="text-lg font-semibold text-[#142019]">{service.title}</h3>
-                      <p className="text-sm text-[#45564C] leading-relaxed line-clamp-3">
+                      <h3 className="text-sm sm:text-lg font-semibold text-[#142019] leading-snug line-clamp-2">
+                        {service.title}
+                      </h3>
+                      <p className="text-[11px] sm:text-sm text-[#45564C] leading-relaxed line-clamp-2 sm:line-clamp-3">
                         {service.description}
                       </p>
                       {service.packages && service.packages.length > 0 && (
-                        <p className="text-xs text-[#5A6B60]">
+                        <p className="hidden sm:block text-xs text-[#5A6B60]">
                           {service.packages.slice(0, 3).join(' · ')}
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#D8E2DB]">
-                      <div>
-                        <span className="font-mono text-sm font-medium text-[#143A28] tabular-nums">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2.5 sm:pt-3 border-t border-[#D8E2DB]">
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs sm:text-sm font-medium text-[#143A28] tabular-nums">
                           From {formatCurrency(service.startingPrice, currency)}
                         </span>
-                        <span className="text-xs text-[#5A6B60] ml-1.5">{service.pricingUnit}</span>
+                        <span className="text-[10px] sm:text-xs text-[#5A6B60] ml-1">{service.pricingUnit}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleEnquireShortcut(service.title)}
-                        className="text-xs font-semibold text-[#143A28] hover:underline whitespace-nowrap cursor-pointer"
+                        className="text-[11px] sm:text-xs font-semibold text-[#143A28] hover:underline whitespace-nowrap cursor-pointer text-left sm:text-right"
                       >
                         Enquire
                       </button>

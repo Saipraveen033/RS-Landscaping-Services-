@@ -1,21 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Briefcase,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   CheckCircle2,
   Clock,
-  FileText,
   Loader2,
   LogIn,
   MapPin,
   Minus,
   Plus,
-  Star,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useCustomerProfile } from '../../context/CustomerProfileContext';
 import { ServiceItem, SiteVisitSettings } from '../../types/crm';
 import {
   BOOKING_DURATIONS,
@@ -29,11 +29,12 @@ import {
   WORKER_ROLES,
   WorkerProfile,
   WorkerRole,
+  doesServiceMatchCategory,
   estimateBookingPrice,
 } from '../../types/serviceBooking';
 import { createServiceBooking } from '../../lib/serviceBookingService';
+import { detectCurrentAddress } from '../../lib/locationDetect';
 import { cn, formatCurrency, todayIsoDate } from '../../lib/utils';
-import { ImageUploader } from '../ImageUploader';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
 
@@ -50,6 +51,13 @@ interface ServiceBookingModalProps {
   onBooked: (bookingNumber: string) => void;
 }
 
+const STEPS = [
+  { num: 1, label: 'Select Service' },
+  { num: 2, label: 'Date & Time' },
+  { num: 3, label: 'Confirm Location' },
+  { num: 4, label: 'Confirm' },
+] as const;
+
 export function ServiceBookingModal({
   initialMode = 'service',
   initialServiceId,
@@ -57,32 +65,62 @@ export function ServiceBookingModal({
   services,
   workers,
   siteVisitSettings,
-  savedAddresses = [],
   currencySymbol = '₹',
   onClose,
   onBooked,
 }: ServiceBookingModalProps) {
   const { user, signInWithGoogle } = useAuth();
+  const {
+    profile,
+    extras,
+    defaultAddress,
+    updateProfile,
+    saveDefaultAddress,
+    rememberBookingPreference,
+  } = useCustomerProfile();
   const { notify } = useToast();
 
-  // Combine core categories with any live admin-updated starting prices
+  // Merge core services with live CRM updates & custom services
   const mergedCategories = useMemo(() => {
-    return CORE_SERVICE_CATEGORIES.map((cat) => {
-      const liveMatch = services.find(
-        (s) =>
-          s.enabled &&
-          (s.title.toLowerCase().includes(cat.shortTitle.toLowerCase()) ||
-            cat.title.toLowerCase().includes(s.title.toLowerCase()))
-      );
+    const matchedIds = new Set<string>();
+    const core = CORE_SERVICE_CATEGORIES.map((cat) => {
+      const liveMatch = services.find((s) => doesServiceMatchCategory(s.title, cat.id));
       if (!liveMatch) return cat;
+      matchedIds.add(liveMatch.id);
+      if (liveMatch.enabled === false) return null;
       return {
         ...cat,
+        title: liveMatch.title || cat.title,
         startingPrice: liveMatch.startingPrice > 0 ? liveMatch.startingPrice : cat.startingPrice,
         pricingUnit: liveMatch.pricingUnit || cat.pricingUnit,
         imageUrl: liveMatch.imageUrl || cat.imageUrl,
         description: liveMatch.description || cat.description,
+        subServices:
+          liveMatch.packages && liveMatch.packages.length > 0
+            ? liveMatch.packages
+            : cat.subServices,
       };
-    });
+    }).filter((c): c is (typeof CORE_SERVICE_CATEGORIES)[number] => c !== null);
+
+    const custom = services
+      .filter((s) => s.enabled !== false && !matchedIds.has(s.id))
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        shortTitle: s.title,
+        tagline: s.description || 'Custom landscaping service',
+        description:
+          s.description || 'Custom landscaping service by RS Landscaping Services.',
+        imageUrl: s.imageUrl || CORE_SERVICE_CATEGORIES[0].imageUrl,
+        startingPrice: Number(s.startingPrice) || 0,
+        pricingUnit: s.pricingUnit || 'per project',
+        subServices: s.packages && s.packages.length > 0 ? s.packages : ['Custom site visit'],
+        recommendedWorkerRole: 'Garden Maintenance Pro' as WorkerRole,
+        supportsRecurring: true,
+        supportsWorkers: false,
+      }));
+
+    return [...core, ...custom];
   }, [services]);
 
   const availableWorkersList = useMemo(() => {
@@ -90,11 +128,12 @@ export function ServiceBookingModal({
     return INITIAL_STARTER_WORKERS.map((w, i) => ({ ...w, id: `starter-worker-${i}` }));
   }, [workers]);
 
+  // Step state: 1 -> Select Service, 2 -> Date & Time, 3 -> Location, 4 -> Confirm
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [mode, setMode] = useState<'service' | 'worker'>(initialMode);
   const [selectedCatId, setSelectedCatId] = useState<string>(
-    initialServiceId || mergedCategories[0].id
+    initialServiceId || extras.preferredServiceId || mergedCategories[0]?.id || 'garden-maintenance'
   );
-  const [selectedSubs, setSelectedSubs] = useState<string[]>([]);
   const [workerRole, setWorkerRole] = useState<WorkerRole>(
     initialWorkerRole || 'Grass Cutting Worker'
   );
@@ -104,26 +143,49 @@ export function ServiceBookingModal({
   );
   const [frequency, setFrequency] = useState<BookingFrequency>('One-time');
   const [scheduledDate, setScheduledDate] = useState<string>(todayIsoDate());
-  const [scheduledTime, setScheduledTime] = useState<string>(BOOKING_TIME_SLOTS[1]);
-  const [customerName, setCustomerName] = useState<string>(user?.displayName || '');
-  const [customerPhone, setCustomerPhone] = useState<string>('');
-  const [customerEmail, setCustomerEmail] = useState<string>(user?.email || '');
-  const [address, setAddress] = useState<string>(savedAddresses[0]?.address || '');
-  const [pincode, setPincode] = useState<string>(savedAddresses[0]?.pincode || '');
-  const [distanceKm, setDistanceKm] = useState<string>('3');
-  const [requestQuotation, setRequestQuotation] = useState<boolean>(false);
-  const [paymentMethod, setPaymentMethod] = useState<string>('Pay After Service (UPI / Cash)');
-  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [scheduledTime, setScheduledTime] = useState<string>(
+    extras.preferredTimeSlot || BOOKING_TIME_SLOTS[1]
+  );
+
+  // Auto-populated from saved profile (never ask twice!)
+  const [customerName, setCustomerName] = useState<string>(
+    profile?.displayName || user?.displayName || ''
+  );
+  const [customerPhone, setCustomerPhone] = useState<string>(
+    profile?.phone || extras.verifiedPhone || ''
+  );
+  const [address, setAddress] = useState<string>(defaultAddress?.address || '');
+  const [pincode, setPincode] = useState<string>(defaultAddress?.pincode || '');
+  const [areaSummary, setAreaSummary] = useState<string>('');
+  const [editingAddress, setEditingAddress] = useState<boolean>(!defaultAddress);
+  const [distanceKm, setDistanceKm] = useState<number>(3);
+  const [detectingLoc, setDetectingLoc] = useState<boolean>(false);
   const [notes, setNotes] = useState<string>('');
-  const [submitting, setSubmitting] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [signingIn, setSigningIn] = useState<boolean>(false);
+
+  // Keep auto-filled fields in sync once profile finishes loading
+  useEffect(() => {
+    if (!customerName && (profile?.displayName || user?.displayName)) {
+      setCustomerName(profile?.displayName || user?.displayName || '');
+    }
+    if (!customerPhone && (profile?.phone || extras.verifiedPhone)) {
+      setCustomerPhone(profile?.phone || extras.verifiedPhone || '');
+    }
+    if (!address && defaultAddress?.address) {
+      setAddress(defaultAddress.address);
+      setPincode(defaultAddress.pincode || '');
+      setEditingAddress(false);
+    }
+  }, [profile, extras, defaultAddress, user, customerName, customerPhone, address]);
 
   const activeCategory =
     mergedCategories.find((c) => c.id === selectedCatId) || mergedCategories[0];
 
-  const matchingRoleWorkers = useMemo(() => {
-    return availableWorkersList.filter((w) => w.role === workerRole);
-  }, [availableWorkersList, workerRole]);
+  const matchingRoleWorkers = useMemo(
+    () => availableWorkersList.filter((w) => w.role === workerRole),
+    [availableWorkersList, workerRole]
+  );
 
   const roleRate = useMemo(() => {
     const sample = matchingRoleWorkers[0];
@@ -136,46 +198,55 @@ export function ServiceBookingModal({
       : { hourlyRate: 249, halfDayRate: 699, fullDayRate: 1199 };
   }, [matchingRoleWorkers]);
 
-  const numericDist = Math.max(0, Number(distanceKm) || 0);
   const freeRadius = siteVisitSettings.freeRadiusKm ?? 5;
-  const isFreeSiteVisit = numericDist <= freeRadius;
+  const isFreeSiteVisit = distanceKm <= freeRadius;
   const siteVisitCharge = useMemo(() => {
     if (isFreeSiteVisit) return 0;
     if (siteVisitSettings.chargeRate <= 0) return 0;
     if (siteVisitSettings.chargeMode === 'fixed') return Math.round(siteVisitSettings.chargeRate);
-    return Math.round((numericDist - freeRadius) * siteVisitSettings.chargeRate);
-  }, [isFreeSiteVisit, numericDist, freeRadius, siteVisitSettings.chargeMode, siteVisitSettings.chargeRate]);
+    return Math.round((distanceKm - freeRadius) * siteVisitSettings.chargeRate);
+  }, [isFreeSiteVisit, distanceKm, freeRadius, siteVisitSettings.chargeMode, siteVisitSettings.chargeRate]);
 
-  const priceCalc = useMemo(() => {
-    return estimateBookingPrice({
-      basePrice: activeCategory.startingPrice,
-      bookingType: mode,
-      workerCount,
-      durationType,
-      frequency,
-      subServiceCount: selectedSubs.length || 1,
-      siteVisitCharge,
-      workerRates: roleRate,
-    });
-  }, [activeCategory.startingPrice, mode, workerCount, durationType, frequency, selectedSubs.length, siteVisitCharge, roleRate]);
+  const priceCalc = useMemo(
+    () =>
+      estimateBookingPrice({
+        basePrice: activeCategory.startingPrice,
+        bookingType: mode,
+        workerCount,
+        durationType,
+        frequency,
+        subServiceCount: 1,
+        siteVisitCharge,
+        workerRates: roleRate,
+      }),
+    [activeCategory.startingPrice, mode, workerCount, durationType, frequency, siteVisitCharge, roleRate]
+  );
 
-  const toggleSub = (sub: string) => {
-    setSelectedSubs((prev) =>
-      prev.includes(sub) ? prev.filter((item) => item !== sub) : prev.length < 8 ? [...prev, sub] : prev
-    );
-  };
-
-  const applySavedAddress = (addr: SavedAddress) => {
-    setAddress(addr.address);
-    setPincode(addr.pincode);
-    notify(`Applied saved address "${addr.label}".`, 'info');
+  const handleDetectLocation = async () => {
+    setDetectingLoc(true);
+    try {
+      const detected = await detectCurrentAddress();
+      setAddress(detected.formattedAddress);
+      if (detected.pincode) setPincode(detected.pincode);
+      setDistanceKm(detected.distanceKm);
+      const summary = [detected.area, detected.city, detected.district, detected.state, detected.pincode]
+        .filter((v, i, arr) => v && arr.indexOf(v) === i)
+        .join(', ');
+      setAreaSummary(summary);
+      setEditingAddress(true);
+      notify('Location detected! Please confirm or adjust if needed.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to detect location.', 'error');
+    } finally {
+      setDetectingLoc(false);
+    }
   };
 
   const handleGoogleLogin = async () => {
     setSigningIn(true);
     try {
       await signInWithGoogle();
-      notify('Signed in! You can now confirm your booking.', 'success');
+      notify('Signed in! Your booking details are ready.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Sign-in cancelled.', 'error');
     } finally {
@@ -183,52 +254,98 @@ export function ServiceBookingModal({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      notify('Please sign in first to track your booking & receipts.', 'info');
+  const goNext = () => {
+    if (step === 3 && address.trim().length < 5) {
+      notify('Please tap "Detect My Location" or enter your address.', 'info');
       return;
     }
+    if (step < 4) setStep((s) => (s + 1) as 1 | 2 | 3 | 4);
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!user) {
+      notify('Please sign in once so we can track your booking.', 'info');
+      return;
+    }
+    const cleanName = (customerName || user.displayName || 'Customer').trim();
+    const cleanPhone = (customerPhone || '').trim();
+    if (cleanPhone.replace(/[^0-9]/g, '').length < 7) {
+      notify('Please enter your mobile number once to confirm.', 'error');
+      return;
+    }
+    if (address.trim().length < 5) {
+      setStep(3);
+      notify('Please confirm your service address.', 'error');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const effectiveTitle =
-        mode === 'worker' ? `${workerRole} (${workerCount} ${workerCount > 1 ? 'Workers' : 'Worker'})` : activeCategory.title;
+        mode === 'worker'
+          ? `${workerRole} (${workerCount} ${workerCount > 1 ? 'Professionals' : 'Professional'})`
+          : activeCategory.title;
+
+      // Save customer details & default address once for all future bookings
+      await saveDefaultAddress({
+        label: defaultAddress?.label || 'Home',
+        address: address.trim(),
+        pincode: pincode.trim() || '500033',
+        mapLocationLabel: areaSummary || address.trim(),
+      }).catch(() => {});
+
+      if (!profile?.phone || !profile?.displayName) {
+        await updateProfile({
+          displayName: cleanName,
+          phone: cleanPhone,
+          email: profile?.email || user.email || '',
+          extras: { verifiedPhone: cleanPhone },
+        }).catch(() => {});
+      }
+
+      rememberBookingPreference(activeCategory.id, scheduledTime);
 
       const res = await createServiceBooking({
         customerUid: user.uid,
-        customerName: customerName || user.displayName || 'Customer',
-        customerPhone,
-        customerEmail: customerEmail || user.email || '',
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerEmail: profile?.email || user.email || '',
         bookingType: mode,
         serviceId: mode === 'worker' ? workerRole : activeCategory.id,
         serviceTitle: effectiveTitle,
-        selectedSubServices: mode === 'service' ? selectedSubs : [`${durationType} Shift`, `${frequency}`],
+        selectedSubServices:
+          mode === 'service'
+            ? activeCategory.subServices.slice(0, 3)
+            : [`${durationType} Shift`, frequency],
         workerRole: mode === 'worker' ? workerRole : activeCategory.recommendedWorkerRole,
         workerCount,
         durationType,
         frequency,
         scheduledDate,
         scheduledTime,
-        address,
-        pincode,
-        mapLocationLabel: address,
-        distanceKm: numericDist,
+        address: address.trim(),
+        pincode: pincode.trim() || '500033',
+        mapLocationLabel: areaSummary || address.trim(),
+        distanceKm,
         isFreeSiteVisit,
         siteVisitCharge,
-        estimatedAmount: requestQuotation ? 0 : priceCalc.totalEstimate,
-        paymentMethod,
-        requestQuotation,
-        photoUrls,
-        notes,
+        estimatedAmount: priceCalc.totalEstimate,
+        paymentMethod: 'Pay After Service (UPI / Cash)',
+        requestQuotation: false,
+        photoUrls: [],
+        notes: notes.trim(),
       });
-      notify(`Booking ${res.bookingNumber} requested!`, 'success');
+
+      notify(`Confirmed! Booking ID: ${res.bookingNumber}`, 'success');
       onBooked(res.bookingNumber);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not submit booking. Check required fields.', 'error');
+      notify(err instanceof Error ? err.message : 'Could not complete booking.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const hasSavedContact = Boolean(profile?.displayName && profile?.phone);
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -236,127 +353,138 @@ export function ServiceBookingModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.16 }}
+        transition={{ duration: 0.14 }}
         onClick={onClose}
         className="absolute inset-0 bg-[#0C2218]/60 backdrop-blur-sm"
       />
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 12 }}
-        transition={{ duration: 0.2, ease: 'easeOut' }}
-        className="relative z-10 w-full max-w-4xl max-h-[92dvh] bg-[#F5F8F4] rounded-t-3xl sm:rounded-3xl border border-white/85 shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="relative z-10 w-full max-w-2xl max-h-[92dvh] bg-[#F5F8F4] rounded-t-3xl sm:rounded-3xl border border-white/85 shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
         {/* Top bar */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 bg-white/80 backdrop-blur-xl border-b border-[#D8E2DB]">
+        <div className="px-5 py-4 bg-white border-b border-[#E3EBE5] flex items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#174D35]">
-              {mode === 'worker' ? 'Book Gardening Workers' : 'Book a Landscaping Service'}
-            </h2>
+            <h2 className="text-lg font-bold text-[#174D35]">Book in 1 Minute</h2>
             <p className="text-xs text-[#52665A]">
-              Transparent pricing · FREE site visit within {freeRadius} km · Live 8-stage tracking
+              Step {step} of 4 — {STEPS[step - 1].label}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#EDF3EE] hover:bg-[#DDF2E2] flex items-center justify-center text-[#174D35] cursor-pointer"
-            aria-label="Close booking dialog"
+            aria-label="Close booking"
+            className="w-9 h-9 rounded-xl bg-[#F5F8F4] hover:bg-[#DDF2E2] text-[#174D35] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Mode toggle */}
-        <div className="px-5 sm:px-7 pt-4">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white border border-[#D8E2DB]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('service');
-                setDurationType('Package');
-              }}
-              className={cn(
-                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer',
-                mode === 'service'
-                  ? 'bg-[#174D35] text-white shadow-sm'
-                  : 'text-[#52665A] hover:text-[#174D35]'
-              )}
-            >
-              <Briefcase className="w-4 h-4" />
-              Landscaping Service
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('worker');
-                if (durationType === 'Package') setDurationType('Half-Day');
-              }}
-              className={cn(
-                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer',
-                mode === 'worker'
-                  ? 'bg-[#174D35] text-white shadow-sm'
-                  : 'text-[#52665A] hover:text-[#174D35]'
-              )}
-            >
-              <Users className="w-4 h-4" />
-              Grass & Garden Workers
-            </button>
+        {/* Simple Progress Dots */}
+        <div className="px-5 pt-3 pb-2 bg-white border-b border-[#EDF3EE] shrink-0">
+          <div className="grid grid-cols-4 gap-2">
+            {STEPS.map((s) => (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => {
+                  if (s.num < step || (s.num === 4 && address.trim().length >= 5)) {
+                    setStep(s.num as 1 | 2 | 3 | 4);
+                  }
+                }}
+                className="text-left space-y-1 cursor-pointer"
+              >
+                <div
+                  className={cn(
+                    'h-1.5 rounded-full transition-colors',
+                    s.num <= step ? 'bg-[#174D35]' : 'bg-[#DDF2E2]'
+                  )}
+                />
+                <p
+                  className={cn(
+                    'text-[10px] font-semibold truncate',
+                    s.num === step ? 'text-[#174D35]' : 'text-[#6B7F72]'
+                  )}
+                >
+                  {s.num}. {s.label}
+                </p>
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Scrollable body */}
-        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto scroll-y-touch p-5 sm:p-7 space-y-6">
-          {!user && (
-            <div className="rounded-2xl border border-[#72B879]/60 bg-[#DDF2E2]/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-[#174D35]">Sign in to book & track live status</p>
-                <p className="text-xs text-[#2E4C3B]">
-                  Your bookings, status notifications, receipts, and garden photos are saved securely to your account.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={signingIn}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#174D35] text-white text-xs font-semibold hover:bg-[#258653] shrink-0 cursor-pointer disabled:opacity-60"
-              >
-                {signingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-                Continue with Google
-              </button>
-            </div>
-          )}
-
-          {mode === 'service' ? (
+        {/* Step Content */}
+        <div className="flex-1 overflow-y-auto scroll-y-touch p-5 space-y-4">
+          {step === 1 && (
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-2">
-                  1. Select Service Category
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="inline-flex p-1 rounded-xl bg-white border border-[#D8E2DB]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('service');
+                    setDurationType('Package');
+                  }}
+                  className={cn(
+                    'px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors',
+                    mode === 'service' ? 'bg-[#174D35] text-white' : 'text-[#52665A]'
+                  )}
+                >
+                  Landscaping Service
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('worker');
+                    setDurationType('Half-Day');
+                  }}
+                  className={cn(
+                    'px-4 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1.5',
+                    mode === 'worker' ? 'bg-[#174D35] text-white' : 'text-[#52665A]'
+                  )}
+                >
+                  <Users className="w-3.5 h-3.5" /> Hire Professionals
+                </button>
+              </div>
+
+              {mode === 'service' ? (
+                <div className="grid grid-cols-2 gap-3">
                   {mergedCategories.map((cat) => {
-                    const active = cat.id === selectedCatId;
+                    const active = selectedCatId === cat.id;
                     return (
                       <button
                         key={cat.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedCatId(cat.id);
-                          setSelectedSubs([]);
-                        }}
+                        onClick={() => setSelectedCatId(cat.id)}
                         className={cn(
-                          'flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                          'rounded-2xl overflow-hidden text-left border-2 transition-all bg-white cursor-pointer flex flex-col',
                           active
-                            ? 'bg-[#174D35] text-white border-[#174D35] shadow-sm'
-                            : 'bg-white border-[#D8E2DB] text-[#174D35] hover:border-[#72B879]'
+                            ? 'border-[#174D35] ring-2 ring-[#174D35]/15'
+                            : 'border-[#E3EBE5] hover:border-[#72B879]'
                         )}
                       >
-                        <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[#EDF3EE]">
-                          <MediaImage src={cat.imageUrl} alt={cat.title} className="w-full h-full object-cover" />
+                        <div className="aspect-[16/10] w-full overflow-hidden bg-[#EDF3EE] relative">
+                          <MediaImage
+                            src={cat.imageUrl}
+                            alt={cat.title}
+                            className="w-full h-full object-cover"
+                          />
+                          {active && (
+                            <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#174D35] text-white flex items-center justify-center shadow">
+                              <CheckCircle2 className="w-4 h-4" />
+                            </span>
+                          )}
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold leading-snug line-clamp-1">{cat.shortTitle}</p>
-                          <p className={cn('text-[11px] tabular-nums', active ? 'text-[#DDF2E2]' : 'text-[#52665A]')}>
+                        <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                          <div>
+                            <p className="text-xs sm:text-sm font-bold text-[#174D35] leading-snug">
+                              {cat.title}
+                            </p>
+                            <p className="text-[11px] text-[#52665A] line-clamp-2 mt-0.5">
+                              {cat.tagline || cat.description}
+                            </p>
+                          </div>
+                          <p className="text-xs font-bold text-[#258653] tabular-nums pt-1">
                             From {formatCurrency(cat.startingPrice, currencySymbol)}
                           </p>
                         </div>
@@ -364,97 +492,100 @@ export function ServiceBookingModal({
                     );
                   })}
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-2">
-                  2. Choose Tasks Needed (optional)
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {activeCategory.subServices.map((sub) => {
-                    const picked = selectedSubs.includes(sub);
-                    return (
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {WORKER_ROLES.map((r) => (
                       <button
-                        key={sub}
+                        key={r}
                         type="button"
-                        onClick={() => toggleSub(sub)}
+                        onClick={() => setWorkerRole(r)}
                         className={cn(
-                          'px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer',
-                          picked
-                            ? 'bg-[#258653] text-white border-[#258653]'
+                          'px-4 py-3 rounded-xl text-left text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-between',
+                          workerRole === r
+                            ? 'bg-[#174D35] text-white border-[#174D35]'
                             : 'bg-white text-[#174D35] border-[#D8E2DB] hover:border-[#72B879]'
                         )}
                       >
-                        {picked ? '✓ ' : '+ '}
-                        {sub}
+                        <span>{r}</span>
+                        {workerRole === r && <CheckCircle2 className="w-4 h-4" />}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-bold text-[#174D35]">How many professionals?</p>
+                      <p className="text-xs text-[#52665A]">
+                        {formatCurrency(roleRate.halfDayRate, currencySymbol)} half-day ·{' '}
+                        {formatCurrency(roleRate.fullDayRate, currencySymbol)} full-day
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setWorkerCount((c) => Math.max(1, c - 1))}
+                        className="w-9 h-9 rounded-xl bg-[#EDF3EE] text-[#174D35] flex items-center justify-center cursor-pointer"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="text-lg font-bold text-[#174D35] w-6 text-center tabular-nums">
+                        {workerCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWorkerCount((c) => Math.min(10, c + 1))}
+                        className="w-9 h-9 rounded-xl bg-[#174D35] text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-2">
-                  1. Select Worker Specialty
+          )}
+
+          {step === 2 && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 space-y-2">
+                <label className="text-sm font-bold text-[#174D35] flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#258653]" /> Choose Service Date
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {WORKER_ROLES.slice(0, 6).map((role) => (
+                <input
+                  type="date"
+                  min={todayIsoDate()}
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-[#D8E2DB] bg-[#F5F8F4] text-sm font-semibold text-[#174D35] outline-none focus:border-[#174D35]"
+                />
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 space-y-3">
+                <p className="text-sm font-bold text-[#174D35] flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#258653]" /> Select Time Slot
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {BOOKING_TIME_SLOTS.map((slot) => (
                     <button
-                      key={role}
+                      key={slot}
                       type="button"
-                      onClick={() => setWorkerRole(role)}
+                      onClick={() => setScheduledTime(slot)}
                       className={cn(
-                        'px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition-all cursor-pointer',
-                        workerRole === role
+                        'py-3 px-4 rounded-xl text-sm font-semibold border transition-colors cursor-pointer',
+                        scheduledTime === slot
                           ? 'bg-[#174D35] text-white border-[#174D35]'
-                          : 'bg-white text-[#174D35] border-[#D8E2DB] hover:border-[#72B879]'
+                          : 'bg-[#F5F8F4] text-[#174D35] border-[#D8E2DB] hover:border-[#72B879]'
                       )}
                     >
-                      {role}
+                      {slot}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Available professionals matching role */}
-              {matchingRoleWorkers.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {matchingRoleWorkers.slice(0, 4).map((w) => (
-                    <div
-                      key={w.id}
-                      className="rounded-xl bg-white border border-[#D8E2DB] p-3 flex items-center gap-3"
-                    >
-                      <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-[#EDF3EE]">
-                        <MediaImage src={w.avatarUrl} alt={w.name} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-bold text-[#174D35] truncate">{w.name}</p>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-600 shrink-0">
-                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                            {w.rating.toFixed(1)}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#52665A] truncate">
-                          {w.experienceYears} yrs exp · {w.locationArea}
-                        </p>
-                        <p className="text-[11px] font-semibold text-[#258653] mt-0.5 tabular-nums">
-                          {formatCurrency(w.halfDayRate, currencySymbol)} half-day · {formatCurrency(w.fullDayRate, currencySymbol)} full-day
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Duration & Worker Count */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-2">
-                    Booking Duration
-                  </label>
+              {mode === 'worker' && (
+                <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 space-y-2">
+                  <p className="text-sm font-bold text-[#174D35]">Shift Duration</p>
                   <div className="grid grid-cols-3 gap-2">
                     {BOOKING_DURATIONS.filter((d) => d !== 'Package').map((d) => (
                       <button
@@ -462,10 +593,10 @@ export function ServiceBookingModal({
                         type="button"
                         onClick={() => setDurationType(d)}
                         className={cn(
-                          'py-2 px-2 rounded-xl border text-xs font-semibold cursor-pointer',
+                          'py-2.5 rounded-xl text-xs font-bold border cursor-pointer',
                           durationType === d
-                            ? 'bg-[#258653] text-white border-[#258653]'
-                            : 'bg-white text-[#174D35] border-[#D8E2DB]'
+                            ? 'bg-[#174D35] text-white border-[#174D35]'
+                            : 'bg-[#F5F8F4] text-[#174D35] border-[#D8E2DB]'
                         )}
                       >
                         {d}
@@ -473,259 +604,281 @@ export function ServiceBookingModal({
                     ))}
                   </div>
                 </div>
+              )}
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-2">
-                    Number of Workers
-                  </label>
-                  <div className="flex items-center gap-3 bg-white border border-[#D8E2DB] rounded-xl p-1.5 w-fit">
+              <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 space-y-2">
+                <p className="text-sm font-bold text-[#174D35]">How Often?</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {BOOKING_FREQUENCIES.map((freq) => (
                     <button
+                      key={freq}
                       type="button"
-                      onClick={() => setWorkerCount((c) => Math.max(1, c - 1))}
-                      className="w-8 h-8 rounded-lg bg-[#EDF3EE] text-[#174D35] flex items-center justify-center cursor-pointer"
+                      onClick={() => setFrequency(freq)}
+                      className={cn(
+                        'py-2.5 px-2 rounded-xl text-xs font-bold border cursor-pointer',
+                        frequency === freq
+                          ? 'bg-[#174D35] text-white border-[#174D35]'
+                          : 'bg-[#F5F8F4] text-[#174D35] border-[#D8E2DB]'
+                      )}
                     >
-                      <Minus className="w-4 h-4" />
+                      {freq}
+                      {freq === 'Weekly' ? ' (-10%)' : freq === 'Monthly' ? ' (-15%)' : ''}
                     </button>
-                    <span className="w-8 text-center font-bold text-[#174D35] tabular-nums">{workerCount}</span>
-                    <button
-                      type="button"
-                      onClick={() => setWorkerCount((c) => Math.min(10, c + 1))}
-                      className="w-8 h-8 rounded-lg bg-[#174D35] text-white flex items-center justify-center cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
           )}
 
-          {/* Frequency & Schedule */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-1.5">
-                Maintenance Plan
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {BOOKING_FREQUENCIES.map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFrequency(f)}
-                    className={cn(
-                      'py-2 px-1 rounded-xl border text-[11px] font-semibold cursor-pointer',
-                      frequency === f
-                        ? 'bg-[#174D35] text-white border-[#174D35]'
-                        : 'bg-white text-[#174D35] border-[#D8E2DB]'
-                    )}
-                  >
-                    {f === 'Weekly' ? 'Weekly -10%' : f === 'Monthly' ? 'Monthly -15%' : 'One-time'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-1.5 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" /> Preferred Date
-              </label>
-              <input
-                type="date"
-                required
-                min={todayIsoDate()}
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full rounded-xl border border-[#D8E2DB] bg-white px-3 py-2 text-sm text-[#174D35] outline-none focus:border-[#258653]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#52665A] mb-1.5 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> Time Slot
-              </label>
-              <select
-                value={scheduledTime}
-                onChange={(e) => setScheduledTime(e.target.value)}
-                className="w-full rounded-xl border border-[#D8E2DB] bg-white px-3 py-2 text-sm text-[#174D35] outline-none focus:border-[#258653]"
-              >
-                {BOOKING_TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Customer Contact & Address */}
-          <div className="rounded-2xl bg-white border border-[#D8E2DB] p-4 space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#174D35] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" /> Service Location & Contact
-              </p>
-              {savedAddresses.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {savedAddresses.map((addr, idx) => (
-                    <button
-                      key={`${addr.label}-${idx}`}
-                      type="button"
-                      onClick={() => applySavedAddress(addr)}
-                      className="text-[11px] px-2.5 py-1 rounded-full bg-[#DDF2E2] text-[#174D35] font-semibold cursor-pointer"
-                    >
-                      Use: {addr.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Full Name *"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-              />
-              <input
-                type="tel"
-                required
-                placeholder="Mobile Number *"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                className="rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-              />
-              <input
-                type="email"
-                placeholder="Email (optional)"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                className="rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="House / Villa / Street Address *"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="sm:col-span-2 rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Pincode *"
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
-                className="rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-              />
-              <div>
-                <input
-                  type="number"
-                  min={0}
-                  max={500}
-                  step="0.5"
-                  placeholder="Approx km"
-                  value={distanceKm}
-                  onChange={(e) => setDistanceKm(e.target.value)}
-                  className="w-full rounded-xl border border-[#D8E2DB] px-3 py-2.5 text-sm outline-none focus:border-[#258653]"
-                />
-                <span className="text-[10px] text-[#52665A] block mt-0.5">
-                  {isFreeSiteVisit ? `≤ ${freeRadius} km: FREE Visit` : `> ${freeRadius} km: ${siteVisitCharge > 0 ? `+${formatCurrency(siteVisitCharge, currencySymbol)}` : 'As quoted'}`}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Photo upload & notes */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-white border border-[#D8E2DB] p-4">
-              <ImageUploader
-                folder="booking_photos"
-                images={photoUrls}
-                onChange={setPhotoUrls}
-                maxImages={4}
-                label="Upload Garden / Lawn Photos (Optional)"
-              />
-            </div>
-
-            <div className="rounded-2xl bg-white border border-[#D8E2DB] p-4 space-y-3">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#174D35]">
-                Notes & Payment Preference
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Approximate lawn area (sq. ft.), gate instructions, or special care notes..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-xl border border-[#D8E2DB] px-3 py-2 text-sm outline-none focus:border-[#258653]"
-              />
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full rounded-xl border border-[#D8E2DB] px-3 py-2 text-xs font-medium text-[#174D35] outline-none"
-              >
-                <option>Pay After Service (UPI / Cash)</option>
-                <option>Cashfree Online (UPI / Card / NetBanking)</option>
-                <option>Bank Transfer / Corporate Invoice</option>
-              </select>
-              <label className="flex items-start gap-2.5 text-xs text-[#2E4C3B] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={requestQuotation}
-                  onChange={(e) => setRequestQuotation(e.target.checked)}
-                  className="mt-0.5 accent-[#174D35]"
-                />
-                <span>
-                  <span className="font-semibold text-[#174D35]">Request Custom Quotation First</span> — Ideal for large landscaping, green walls, or full lawn projects.
-                </span>
-              </label>
-            </div>
-          </div>
-
-          {/* Transparent Cost Summary */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#174D35] to-[#258653] text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1 text-xs sm:text-sm">
-              <p className="font-bold text-base flex items-center gap-2">
-                {requestQuotation ? <FileText className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-                {requestQuotation ? 'Custom Quotation Requested' : 'Estimated Service Total'}
-              </p>
-              {!requestQuotation && (
-                <p className="text-[#DDF2E2] text-xs">
-                  Base: {formatCurrency(priceCalc.serviceBase, currencySymbol)}
-                  {priceCalc.frequencyMultiplier > 1 ? ` × ${priceCalc.frequencyMultiplier} visits` : ''}
-                  {priceCalc.discountPercent > 0 ? ` (−${priceCalc.discountPercent}% plan savings)` : ''}
-                  {isFreeSiteVisit ? ' · Site Visit: FREE' : ` · Inspection: ${formatCurrency(siteVisitCharge, currencySymbol)}`}
-                </p>
-              )}
-              <p className="text-xs text-[#DDF2E2]/90">
-                No advance charge required — final bill issued after inspection or completion.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-4 shrink-0">
-              {!requestQuotation && (
-                <div className="text-right">
-                  <p className="text-[10px] uppercase tracking-wider text-[#DDF2E2]">Estimate</p>
-                  <p className="text-2xl font-bold tabular-nums">
-                    {formatCurrency(priceCalc.totalEstimate, currencySymbol)}
-                  </p>
-                </div>
-              )}
+          {step === 3 && (
+            <div className="space-y-4">
               <button
-                type="submit"
-                disabled={submitting || !user}
-                className="px-6 py-3 rounded-xl bg-white text-[#174D35] font-bold text-sm hover:bg-[#DDF2E2] transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+                type="button"
+                disabled={detectingLoc}
+                onClick={() => void handleDetectLocation()}
+                className="w-full py-4 px-5 rounded-2xl bg-[#174D35] text-white text-sm font-bold hover:bg-[#258653] disabled:opacity-60 flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {requestQuotation ? 'Request Quote' : 'Confirm Booking'}
+                {detectingLoc ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <MapPin className="w-5 h-5" />
+                )}
+                {detectingLoc ? 'Detecting Your Location…' : 'Detect My Location'}
               </button>
+
+              {defaultAddress && !editingAddress ? (
+                <div className="bg-white rounded-2xl border-2 border-[#72B879] p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#258653]">
+                        Saved Default Address
+                      </p>
+                      <p className="text-sm font-semibold text-[#174D35] mt-1 leading-relaxed">
+                        {address}
+                      </p>
+                      {pincode && (
+                        <p className="text-xs text-[#52665A] mt-0.5">PIN: {pincode}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingAddress(true)}
+                      className="text-xs font-bold text-[#174D35] underline shrink-0 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-[#D8E2DB] p-4 space-y-3">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#174D35]">
+                      Complete Service Address *
+                    </span>
+                    <textarea
+                      rows={3}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="House/Flat no., street, landmark, area, city, state"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8E2DB] bg-[#F5F8F4] text-sm outline-none focus:border-[#174D35]"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-[#174D35]">PIN Code</span>
+                      <input
+                        value={pincode}
+                        onChange={(e) => setPincode(e.target.value)}
+                        placeholder="500033"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8E2DB] bg-[#F5F8F4] text-sm outline-none focus:border-[#174D35]"
+                      />
+                    </label>
+                    <div className="flex items-end">
+                      <div className="w-full px-3 py-2.5 rounded-xl bg-[#DDF2E2]/70 text-[11px] font-semibold text-[#174D35]">
+                        {isFreeSiteVisit
+                          ? `FREE visit (within ${freeRadius} km)`
+                          : `${distanceKm} km away · +${formatCurrency(siteVisitCharge, currencySymbol)}`}
+                      </div>
+                    </div>
+                  </div>
+                  {areaSummary && (
+                    <p className="text-[11px] text-[#258653] font-medium">
+                      Detected area: {areaSummary}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {profile?.savedAddresses && profile.savedAddresses.length > 1 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[#52665A]">Other Saved Addresses</p>
+                  <div className="flex flex-wrap gap-2">
+                    {profile.savedAddresses.map((addr, idx) => (
+                      <button
+                        key={`${addr.label}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setAddress(addr.address);
+                          setPincode(addr.pincode);
+                          setEditingAddress(false);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-[#D8E2DB] text-xs font-semibold text-[#174D35] hover:border-[#72B879] cursor-pointer"
+                      >
+                        {addr.label} · {addr.pincode}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#52665A]">
+                  Quick note for our team (optional)
+                </span>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Gate code, lawn size, pet inside..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8E2DB] bg-white text-sm outline-none focus:border-[#174D35]"
+                />
+              </label>
             </div>
-          </div>
-        </form>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-4">
+              {!user && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-amber-900">
+                    <p className="font-bold">Sign in once to confirm & track live</p>
+                    <p className="mt-0.5">We remember your details for every future booking.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => void handleGoogleLogin()}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#174D35] text-white text-xs font-bold hover:bg-[#258653] cursor-pointer shrink-0"
+                  >
+                    {signingIn ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <LogIn className="w-4 h-4" />
+                    )}
+                    Continue with Google
+                  </button>
+                </div>
+              )}
+
+              <div className="bg-white rounded-2xl border border-[#D8E2DB] p-5 space-y-3 text-sm">
+                <div className="flex justify-between gap-3 pb-3 border-b border-[#EDF3EE]">
+                  <span className="text-[#52665A]">Service</span>
+                  <span className="font-bold text-[#174D35] text-right">
+                    {mode === 'worker'
+                      ? `${workerRole} × ${workerCount}`
+                      : activeCategory.title}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#52665A]">Customer</span>
+                  <span className="font-semibold text-[#174D35] text-right">
+                    {customerName || user?.displayName || 'Customer'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#52665A]">Mobile</span>
+                  <span className="font-semibold text-[#174D35] text-right tabular-nums">
+                    {customerPhone || 'Add below'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#52665A]">Date & Time</span>
+                  <span className="font-semibold text-[#174D35] text-right">
+                    {scheduledDate} · {scheduledTime}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#52665A] shrink-0">Address</span>
+                  <span className="font-semibold text-[#174D35] text-right text-xs max-w-[65%]">
+                    {address}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 pt-3 border-t border-[#EDF3EE]">
+                  <span className="font-bold text-[#174D35]">Estimated Charge</span>
+                  <span className="text-lg font-bold text-[#258653] tabular-nums">
+                    {formatCurrency(priceCalc.totalEstimate, currencySymbol)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6B7F72]">
+                  Pay after service completion (UPI / Cash). No advance required.
+                </p>
+              </div>
+
+              {/* Ask for name/phone ONLY if not already saved in profile */}
+              {(!hasSavedContact || !customerPhone) && (
+                <div className="bg-white rounded-2xl border border-[#72B879] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {!profile?.displayName && (
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-[#174D35]">Full Name *</span>
+                      <input
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Your full name"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8E2DB] bg-[#F5F8F4] text-sm outline-none"
+                      />
+                    </label>
+                  )}
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#174D35]">Mobile Number *</span>
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8E2DB] bg-[#F5F8F4] text-sm outline-none"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Footer Controls */}
+        <div className="px-5 py-4 bg-white border-t border-[#E3EBE5] flex items-center justify-between gap-3 shrink-0">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-[#D8E2DB] text-[#174D35] text-sm font-semibold hover:bg-[#F5F8F4] cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back
+            </button>
+          ) : (
+            <div className="text-xs text-[#52665A] tabular-nums">
+              Est. <strong className="text-[#174D35]">{formatCurrency(priceCalc.totalEstimate, currencySymbol)}</strong>
+            </div>
+          )}
+
+          {step < 4 ? (
+            <button
+              type="button"
+              onClick={goNext}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#174D35] text-white text-sm font-bold hover:bg-[#258653] cursor-pointer ml-auto"
+            >
+              Continue <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={submitting || !user}
+              onClick={() => void handleConfirmBooking()}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#174D35] text-white text-sm font-bold hover:bg-[#258653] disabled:opacity-50 cursor-pointer shadow-lg ml-auto"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              CONFIRM BOOKING
+            </button>
+          )}
+        </div>
       </motion.div>
     </div>
   );

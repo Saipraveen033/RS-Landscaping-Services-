@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CustomerProfileProvider } from './context/CustomerProfileContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -334,10 +335,12 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <ToastProvider>
           <AuthProvider>
-            <CartProvider>
-              <AppContent />
-              <OfflineIndicator />
-            </CartProvider>
+            <CustomerProfileProvider>
+              <CartProvider>
+                <AppContent />
+                <OfflineIndicator />
+              </CartProvider>
+            </CustomerProfileProvider>
           </AuthProvider>
         </ToastProvider>
       </MotionConfig>

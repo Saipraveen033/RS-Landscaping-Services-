@@ -29,6 +29,21 @@ const STAGE_ICONS = [
   CreditCard,
 ];
 
+const FRIENDLY_STAGE_LABEL: Record<string, string> = {
+  'Booking Requested': 'Booking Received',
+  'Booking Confirmed': 'Booking Confirmed',
+  'Worker Assigned': 'Professional Assigned',
+  'Worker on the Way': 'Professional On The Way',
+  'Work Started': 'Arrived At Location',
+  'Work in Progress': 'Service Started',
+  'Work Completed': 'Service Completed',
+  'Payment Completed': 'Payment Completed',
+};
+
+function getFriendlyLabel(stage: string): string {
+  return FRIENDLY_STAGE_LABEL[stage] || stage;
+}
+
 interface BookingStatusTrackerProps {
   status: ServiceBookingStatus;
   history?: BookingStatusHistoryEntry[];
@@ -40,7 +55,7 @@ export function BookingStatusTracker({ status, history = [], compact = false }: 
   const currentIdx = isCancelled ? -1 : SERVICE_BOOKING_STAGES.indexOf(status);
   const progressPct = isCancelled
     ? 0
-    : Math.max(4, Math.round(((currentIdx + 1) / SERVICE_BOOKING_STAGES.length) * 100));
+    : Math.max(8, Math.round(((currentIdx + 1) / SERVICE_BOOKING_STAGES.length) * 100));
 
   if (isCancelled) {
     return (
@@ -60,14 +75,16 @@ export function BookingStatusTracker({ status, history = [], compact = false }: 
     <div className="space-y-3">
       {/* Progress Bar */}
       <div className="flex items-center justify-between text-xs font-semibold text-[#174D35]">
-        <span>Stage {currentIdx + 1} of {SERVICE_BOOKING_STAGES.length}: {status}</span>
+        <span>
+          Step {currentIdx + 1} of {SERVICE_BOOKING_STAGES.length}: {getFriendlyLabel(status)}
+        </span>
         <span className="tabular-nums text-[#258653]">{progressPct}%</span>
       </div>
       <div className="h-2 rounded-full bg-[#DDF2E2] overflow-hidden">
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${progressPct}%` }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
           className="h-full rounded-full bg-gradient-to-r from-[#174D35] via-[#258653] to-[#72B879]"
         />
       </div>
@@ -79,6 +96,7 @@ export function BookingStatusTracker({ status, history = [], compact = false }: 
             const Icon = STAGE_ICONS[idx] || CheckCircle2;
             const done = idx < currentIdx;
             const active = idx === currentIdx;
+            const label = getFriendlyLabel(stage);
             return (
               <div
                 key={stage}
@@ -104,7 +122,7 @@ export function BookingStatusTracker({ status, history = [], compact = false }: 
                   <Icon className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold leading-tight truncate">{stage}</p>
+                  <p className="text-[11px] font-semibold leading-tight truncate">{label}</p>
                 </div>
               </div>
             );
