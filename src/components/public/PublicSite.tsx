@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -42,6 +42,7 @@ import { CartDrawer } from '../shop/CartDrawer';
 import { CheckoutModal } from '../shop/CheckoutModal';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { MobileBottomNav } from './MobileBottomNav';
+import { GlassTiltCard, ISOMETRIC_ASSETS } from '../ui/LiquidGlass';
 
 interface PublicSiteProps {
   content: SiteContent;
@@ -97,7 +98,15 @@ export function PublicSite({
   const [compareView, setCompareView] = useState<'after' | 'before'>('after');
   const [videoPlaying, setVideoPlaying] = useState(true);
   const [videoMuted, setVideoMuted] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
   const bgVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const toggleVideoPlay = () => {
     const next = !videoPlaying;
@@ -236,9 +245,14 @@ export function PublicSite({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] text-[#142019] pb-24 md:pb-0">
-      {/* Top Bar — Strict 3-Zone Contract */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#D8E2DB] safe-top">
+    <div className="min-h-screen bg-transparent text-[#14221A] pb-24 md:pb-0">
+      {/* Top Bar — Morphing Liquid Glass Header */}
+      <header
+        className={cn(
+          'sticky top-0 z-40 transition-all duration-300 safe-top',
+          scrolled ? 'glass-nav-scrolled' : 'glass-nav'
+        )}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Brand logo */}
           <a
@@ -287,19 +301,25 @@ export function PublicSite({
               type="button"
               onClick={openCart}
               aria-label={`Open shopping cart with ${itemCount} items`}
-              className="relative inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#D8E2DB] bg-white text-[#142019] text-sm font-medium hover:bg-[#F2F7F3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="liquid-btn relative inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-white/80 bg-white/70 text-[#14221A] text-sm font-medium hover:bg-white/90 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ShoppingCart className="w-4 h-4 text-[#143A28]" />
+              <ShoppingCart className="w-4 h-4 text-[#174D35]" />
               <span className="hidden sm:inline">Cart</span>
               {itemCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#143A28] text-white text-[11px] font-mono font-semibold tabular-nums">
+                <motion.span
+                  key={itemCount}
+                  initial={{ scale: 0.55 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+                  className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#174D35] text-white text-[11px] font-mono font-semibold tabular-nums"
+                >
                   {itemCount}
-                </span>
+                </motion.span>
               )}
             </button>
             <a
               href="#contact"
-              className="hidden sm:inline-flex items-center px-4 py-2 rounded-lg bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36] transition-colors whitespace-nowrap shrink-0"
+              className="liquid-btn hidden sm:inline-flex items-center px-4 py-2 rounded-xl bg-[#174D35] text-white text-sm font-medium hover:bg-[#1E6344] shadow-[0_8px_20px_-8px_rgba(23,77,53,0.55)] transition-colors whitespace-nowrap shrink-0"
             >
               Get Quote
             </a>
@@ -314,40 +334,48 @@ export function PublicSite({
           </div>
         </div>
 
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#D8E2DB] bg-white px-6 py-4 space-y-3 text-sm font-medium">
-            <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Services</a>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenStore();
-              }}
-              className="block w-full text-left py-1 text-[#143A28] font-semibold cursor-pointer"
+        {/* Mobile Glass Drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="md:hidden border-t border-white/75 bg-white/88 backdrop-blur-xl px-6 py-4 space-y-3 text-sm font-medium shadow-lg"
             >
-              RS Landscaping Plants (Shop)
-            </button>
-            <a href="#plants" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Plants</a>
-            <a href="#products" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Products</a>
-            <a href="#projects" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Projects</a>
-            <a href="#site-visit" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Book a Free Site Visit</a>
-            <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#142019]">Contact & Quote</a>
-            <div className="pt-2 border-t border-[#E7F0EA]">
-              <PWAInstallButton className="w-full" label="Install RS Landscaping App" />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenAdmin();
-              }}
-              className="block w-full text-left py-2 text-[#143A28] font-semibold cursor-pointer"
-            >
-              Open Admin CRM
-            </button>
-          </div>
-        )}
+              <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Services</a>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenStore();
+                }}
+                className="block w-full text-left py-1 text-[#174D35] font-semibold cursor-pointer"
+              >
+                RS Landscaping Plants (Shop)
+              </button>
+              <a href="#plants" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Plants</a>
+              <a href="#products" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Products</a>
+              <a href="#projects" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Projects</a>
+              <a href="#site-visit" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Book a Free Site Visit</a>
+              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Contact & Quote</a>
+              <div className="pt-2 border-t border-[#DDF2E2]">
+                <PWAInstallButton className="w-full" label="Install RS Landscaping App" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAdmin();
+                }}
+                className="block w-full text-left py-2 text-[#174D35] font-semibold cursor-pointer"
+              >
+                Open Admin CRM
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       <main id="top">
@@ -427,33 +455,119 @@ export function PublicSite({
           </div>
         </section>
 
-        {/* Full-Width 4-Column Benchmark Strip */}
-        <section className="bg-white">
-          <div className="max-w-7xl mx-auto px-6 py-8 grid grid-cols-2 lg:grid-cols-4 gap-8">
+        {/* Full-Width Glass Benchmark Strip */}
+        <section className="relative -mt-6 z-10 max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="glass-panel-strong px-6 py-7 grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             <div>
-              <p className="font-mono text-2xl font-medium text-[#143A28] tabular-nums">
+              <p className="font-mono text-2xl font-medium text-[#174D35] tabular-nums">
                 {content.completedGardens || '280+ Gardens'}
               </p>
-              <p className="text-xs text-[#5A6B60] mt-1">Completed residential & commercial sites</p>
+              <p className="text-xs text-[#52665A] mt-1">Completed residential & commercial sites</p>
             </div>
             <div>
-              <p className="font-mono text-2xl font-medium text-[#143A28] tabular-nums">
+              <p className="font-mono text-2xl font-medium text-[#174D35] tabular-nums">
                 {plants.length} Varieties
               </p>
-              <p className="text-xs text-[#5A6B60] mt-1">Live acclimatized nursery plants</p>
+              <p className="text-xs text-[#52665A] mt-1">Live acclimatized nursery plants</p>
             </div>
             <div>
-              <p className="font-mono text-2xl font-medium text-[#143A28] tabular-nums">
+              <p className="font-mono text-2xl font-medium text-[#174D35] tabular-nums">
                 {enabledServices.length} Services
               </p>
-              <p className="text-xs text-[#5A6B60] mt-1">Green walls, irrigation & upkeep</p>
+              <p className="text-xs text-[#52665A] mt-1">Green walls, irrigation & upkeep</p>
             </div>
             <div>
-              <p className="font-mono text-2xl font-medium text-[#143A28] tabular-nums">
+              <p className="font-mono text-2xl font-medium text-[#174D35] tabular-nums">
                 {content.yearsExperience || '12+ Years'}
               </p>
-              <p className="text-xs text-[#5A6B60] mt-1">Landscape design & execution experience</p>
+              <p className="text-xs text-[#52665A] mt-1">Landscape design & execution experience</p>
             </div>
+          </div>
+        </section>
+
+        {/* Isometric 3D Signature Experience Showcase */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 md:py-20">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-9">
+            <div>
+              <p className="text-xs font-medium text-[#258653] mb-1.5">RS Studio Experience</p>
+              <h2 className="font-display text-3xl sm:text-4xl text-[#14221A] tracking-tight">
+                Designed, packed & delivered with care
+              </h2>
+            </div>
+            <p className="text-sm text-[#52665A] max-w-md">
+              From custom architectural gardens to live potted plant dispatch across Hyderabad.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <GlassTiltCard className="p-4" onClick={() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' })}>
+              <div className="aspect-[4/3] rounded-[16px] overflow-hidden bg-[#F5F8F4] cursor-pointer">
+                <img
+                  src={ISOMETRIC_ASSETS.gardenScene}
+                  alt="Isometric 3D modern terrace garden design"
+                  className="w-full h-full object-cover iso-float"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div className="pt-4 px-1 space-y-1.5 cursor-pointer flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-[#174D35]">01. Terrace & Villa Gardens</h3>
+                  <p className="text-xs text-[#52665A] leading-relaxed mt-1">
+                    Custom architectural layouts, green walls, water features, and automatic drip irrigation.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#258653] pt-2">
+                  Book Site Visit <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </GlassTiltCard>
+
+            <GlassTiltCard className="p-4" onClick={onOpenStore}>
+              <div className="aspect-[4/3] rounded-[16px] overflow-hidden bg-[#F5F8F4] cursor-pointer">
+                <img
+                  src={ISOMETRIC_ASSETS.plantPack}
+                  alt="Isometric 3D ceramic planter and kraft packaging box"
+                  className="w-full h-full object-cover iso-float-delayed"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div className="pt-4 px-1 space-y-1.5 cursor-pointer flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-[#174D35]">02. Live Plant Packaging</h3>
+                  <p className="text-xs text-[#52665A] leading-relaxed mt-1">
+                    Fresh nursery specimens safely potted, wrapped in eco kraft sleeves, with care guidance.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#258653] pt-2">
+                  Order Plants <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </GlassTiltCard>
+
+            <GlassTiltCard className="p-4" onClick={onOpenStore}>
+              <div className="aspect-[4/3] rounded-[16px] overflow-hidden bg-[#F5F8F4] cursor-pointer">
+                <img
+                  src={ISOMETRIC_ASSETS.deliveryTruck}
+                  alt="Isometric 3D RS Landscaping delivery truck loaded with potted plants"
+                  className="w-full h-full object-cover iso-float"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div className="pt-4 px-1 space-y-1.5 cursor-pointer flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-[#174D35]">03. Direct Nursery Dispatch</h3>
+                  <p className="text-xs text-[#52665A] leading-relaxed mt-1">
+                    Retail, bulk, and corporate orders delivered with Cashfree online payment or COD.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#258653] pt-2">
+                  Explore Store <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </GlassTiltCard>
           </div>
         </section>
 

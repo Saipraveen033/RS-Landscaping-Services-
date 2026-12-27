@@ -631,19 +631,19 @@ export function OrderFulfillmentSequence3D({
         />
       )}
 
-      {/* Top minimal brand bar */}
+      {/* Top minimal glass brand bar */}
       <div className="relative z-10 px-4 sm:px-6 pt-4 flex items-start justify-between gap-3 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-3 bg-[#FBFBF7]/95 border border-[#D4E0D6] rounded-xl px-3.5 py-2 shadow-sm">
+        <div className="pointer-events-auto glass-panel flex items-center gap-3 px-3.5 py-2 rounded-2xl">
           <img
             src="/assets/aistudio/Premium_RS_Landscaping_Logo_e2586ade.png"
             alt="RS Landscaping Services"
-            className="w-8 h-8 object-contain rounded-md bg-white border border-[#E5ECE6] p-0.5 shrink-0"
+            className="w-8 h-8 object-contain rounded-lg bg-white/90 border border-white/80 p-0.5 shrink-0"
           />
           <div className="leading-tight">
-            <p className="font-display text-sm font-bold text-[#143A28]">
+            <p className="font-display text-sm font-bold text-[#174D35]">
               RS LANDSCAPING SERVICES
             </p>
-            <p className="text-[11px] font-mono text-[#526559]">
+            <p className="text-[11px] font-mono text-[#52665A]">
               Order {data.orderNumber}
             </p>
           </div>
@@ -653,7 +653,7 @@ export function OrderFulfillmentSequence3D({
           type="button"
           onClick={onClose}
           aria-label="Close order confirmation"
-          className="pointer-events-auto p-2.5 rounded-xl bg-[#FBFBF7]/95 border border-[#D4E0D6] text-[#143A28] hover:bg-white shadow-sm cursor-pointer"
+          className="pointer-events-auto glass-panel p-2.5 rounded-2xl text-[#174D35] hover:bg-white/90 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -664,10 +664,10 @@ export function OrderFulfillmentSequence3D({
         <div className="relative z-10 mt-auto mb-5 px-4 flex justify-center pointer-events-none">
           <motion.div
             key={currentStage.badge}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="pointer-events-auto w-full max-w-lg bg-[#FBFBF7]/95 border border-[#CFE0D2] rounded-2xl px-5 py-4 shadow-lg text-center"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto glass-panel-strong w-full max-w-lg px-5 py-4 text-center rounded-2xl"
           >
             <p className="text-[10px] font-mono uppercase tracking-widest text-[#1B5C3B] font-semibold">
               {currentStage.badge} · {data.orderNumber}
@@ -704,11 +704,12 @@ export function OrderFulfillmentSequence3D({
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.4, ease: 'easeOut' }}
-            className="w-full max-w-2xl bg-[#FBFBF7]/95 border border-[#C7D9CA] rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl glass-panel-strong rounded-3xl overflow-hidden"
           >
-            {/* Green Header with Animated Tick */}
-            <div className="bg-[#143A28] text-white px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-3.5">
-              <div className="w-12 h-12 rounded-full bg-[#1E593B] border border-[#6CC282]/50 flex items-center justify-center shrink-0">
+            {/* Green Glass Header with Animated Tick & Ripple */}
+            <div className="bg-gradient-to-r from-[#174D35] to-[#258653] text-white px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-3.5 relative overflow-hidden">
+              <div className="relative w-12 h-12 rounded-full bg-white/15 border border-[#72B879]/60 flex items-center justify-center shrink-0">
+                <span aria-hidden="true" className="glass-ripple absolute inset-0 rounded-full border-2 border-[#DDF2E2]/70" />
                 <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none">
                   <motion.circle
                     cx="24"

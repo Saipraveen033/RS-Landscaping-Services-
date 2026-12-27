@@ -71,8 +71,8 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
   // Signed in, but not an authorized admin
   if (user && !isAdmin) {
     return (
-      <div className="min-h-screen bg-[#F8FAF8] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-[#D8E2DB] rounded-xl p-8 space-y-5 text-center">
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
+        <div className="max-w-md w-full glass-panel-strong p-8 space-y-5 text-center rounded-3xl">
           <div className="mx-auto w-12 h-12 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center">
             <ShieldAlert className="w-6 h-6" />
           </div>
@@ -107,12 +107,12 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] flex flex-col">
+    <div className="min-h-screen bg-transparent flex flex-col">
       <div className="p-6">
         <button
           type="button"
           onClick={onBackToSite}
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#143A28] hover:underline cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#174D35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Public Website
@@ -120,7 +120,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
       </div>
 
       <div className="flex-1 flex items-center justify-center px-6 pb-16">
-        <div className="w-full max-w-md bg-white border border-[#D8E2DB] rounded-xl p-8 space-y-6">
+        <div className="w-full max-w-md glass-panel-strong p-8 space-y-6 rounded-3xl">
           <div className="space-y-3 text-center">
             <img
               src="/assets/aistudio/Premium_RS_Landscaping_Logo_e2586ade.png"

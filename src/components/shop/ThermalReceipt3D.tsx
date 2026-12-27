@@ -527,19 +527,19 @@ export function ThermalReceipt3D({
         </div>
       )}
 
-      {/* Top minimal brand bar */}
+      {/* Top minimal glass brand bar */}
       <div className="relative z-10 px-4 sm:px-6 pt-4 flex items-start justify-between gap-3 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-3 bg-[#FBFBF7]/95 border border-[#D4E0D6] rounded-xl px-3.5 py-2 shadow-sm">
+        <div className="pointer-events-auto glass-panel flex items-center gap-3 px-3.5 py-2 rounded-2xl">
           <img
             src="/assets/aistudio/Premium_RS_Landscaping_Logo_e2586ade.png"
             alt="RS Landscaping Services"
-            className="w-8 h-8 object-contain rounded-md bg-white border border-[#E5ECE6] p-0.5 shrink-0"
+            className="w-8 h-8 object-contain rounded-lg bg-white/90 border border-white/80 p-0.5 shrink-0"
           />
           <div className="leading-tight">
-            <p className="font-display text-sm font-bold text-[#143A28]">
+            <p className="font-display text-sm font-bold text-[#174D35]">
               {data.businessName.toUpperCase()}
             </p>
-            <p className="text-[11px] font-mono text-[#526559]">
+            <p className="text-[11px] font-mono text-[#52665A]">
               {titleLabel} · {data.orderNumber}
             </p>
           </div>
@@ -549,7 +549,7 @@ export function ThermalReceipt3D({
           type="button"
           onClick={onClose}
           aria-label="Close receipt printer view"
-          className="pointer-events-auto p-2.5 rounded-xl bg-[#FBFBF7]/95 border border-[#D4E0D6] text-[#143A28] hover:bg-white shadow-sm cursor-pointer"
+          className="pointer-events-auto glass-panel p-2.5 rounded-2xl text-[#174D35] hover:bg-white/90 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -558,7 +558,7 @@ export function ThermalReceipt3D({
       {/* Live Progressive Print Status Pill (while printing or handing off in sequenceMode) */}
       {(!completed || sequenceMode) && (
         <div className="relative z-10 mt-auto mb-5 px-4 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-md bg-[#FBFBF7]/95 border border-[#CFE0D2] rounded-2xl px-4 py-3 shadow-lg space-y-2">
+          <div className="pointer-events-auto glass-panel-strong w-full max-w-md px-4 py-3 space-y-2 rounded-2xl">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 {sequenceMode && (
@@ -602,7 +602,7 @@ export function ThermalReceipt3D({
           transition={{ duration: 0.35, ease: 'easeOut' }}
           className="relative z-20 mt-auto lg:mt-0 lg:fixed lg:right-6 lg:bottom-6 lg:top-20 w-full lg:w-[340px] flex flex-col justify-end pointer-events-none px-3 pb-3 lg:p-0"
         >
-          <div className="pointer-events-auto bg-[#FBFBF7]/95 border border-[#C7D9CA] rounded-2xl shadow-2xl p-4 sm:p-5 space-y-4 max-h-[60dvh] lg:max-h-full overflow-y-auto scroll-y-touch">
+          <div className="pointer-events-auto glass-panel-strong p-4 sm:p-5 space-y-4 max-h-[60dvh] lg:max-h-full overflow-y-auto scroll-y-touch rounded-2xl">
             <div className="flex items-start gap-2.5">
               <div className="w-9 h-9 rounded-full bg-[#143A28] text-white flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />

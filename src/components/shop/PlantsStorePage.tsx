@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,7 @@ import { CheckoutModal } from './CheckoutModal';
 import { StoreItemDetail } from './StoreItemDetail';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { MobileBottomNav } from '../public/MobileBottomNav';
+import { GlassTiltCard, ISOMETRIC_ASSETS, MorphAddButton } from '../ui/LiquidGlass';
 
 export interface UnifiedStoreItem {
   id: string;
@@ -82,6 +83,14 @@ export function PlantsStorePage({
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'name'>('featured');
   const [selectedItem, setSelectedItem] = useState<UnifiedStoreItem | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const currency = content.currencySymbol || '₹';
 
@@ -202,27 +211,27 @@ export function PlantsStorePage({
     const inStock = it.availability === 'Available' && it.stockQuantity > 0;
 
     return (
-      <article
+      <GlassTiltCard
         key={`${it.itemType}-${it.id}`}
-        className="group bg-white rounded-xl overflow-hidden border border-[#D8E2DB] hover:border-[#8AA391] transition-all flex flex-col"
+        className="flex flex-col"
       >
         <div
           onClick={() => setSelectedItem(it)}
-          className="relative aspect-square bg-[#F4F7F4] overflow-hidden cursor-pointer"
+          className="relative aspect-square bg-[#F5F8F4] overflow-hidden cursor-pointer rounded-t-[19px]"
         >
           <MediaImage
             src={it.images?.[0]}
             alt={it.name}
             fallbackLabel={it.name}
-            className="w-full h-full group-hover:scale-[1.04] transition-transform duration-300"
+            className="w-full h-full group-hover:scale-[1.06] transition-transform duration-500 ease-out"
           />
           {hasDiscount && (
-            <span className="absolute top-2.5 left-2.5 bg-[#143A28] text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-br-lg rounded-tl-lg">
+            <span className="absolute top-2.5 left-2.5 bg-[#174D35]/90 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-lg">
               {pctOff}% OFF
             </span>
           )}
           {it.featured && (
-            <span className="absolute bottom-2.5 right-2.5 bg-[#143A28]/90 text-white text-[10px] font-medium px-2 py-0.5 rounded">
+            <span className="absolute bottom-2.5 right-2.5 bg-white/85 backdrop-blur-sm text-[#174D35] border border-white/90 text-[10px] font-semibold px-2 py-0.5 rounded-md">
               Bestseller
             </span>
           )}
@@ -230,14 +239,14 @@ export function PlantsStorePage({
 
         <div className="p-4 flex flex-col flex-1 justify-between gap-3">
           <div onClick={() => setSelectedItem(it)} className="cursor-pointer space-y-1">
-            <p className="text-[11px] text-[#5A6B60] truncate">
+            <p className="text-[11px] text-[#52665A] truncate">
               {it.category}
               <span aria-hidden="true" className="mx-1">·</span>
-              <span className={inStock ? 'text-[#1B4D36]' : 'text-red-700'}>
+              <span className={inStock ? 'text-[#258653] font-medium' : 'text-red-700'}>
                 {inStock ? 'In Stock' : 'Out of Stock'}
               </span>
             </p>
-            <h3 className="text-sm font-semibold text-[#142019] leading-snug line-clamp-2 group-hover:text-[#143A28]">
+            <h3 className="text-sm font-semibold text-[#14221A] leading-snug line-clamp-2 group-hover:text-[#174D35] transition-colors">
               {it.name}
             </h3>
           </div>
@@ -245,41 +254,38 @@ export function PlantsStorePage({
           <div className="space-y-2.5">
             {hasPrice ? (
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="font-mono text-sm font-semibold text-[#143A28] tabular-nums">
+                <span className="font-mono text-sm font-semibold text-[#174D35] tabular-nums">
                   From {formatCurrency(price, currency)}
                 </span>
                 {hasDiscount && (
-                  <span className="font-mono text-xs text-[#76877C] line-through tabular-nums">
+                  <span className="font-mono text-xs text-[#73867B] line-through tabular-nums">
                     {formatCurrency(it.regularPrice, currency)}
                   </span>
                 )}
               </div>
             ) : (
-              <p className="text-xs font-medium text-[#5A6B60]">Price on Request</p>
+              <p className="text-xs font-medium text-[#52665A]">Price on Request</p>
             )}
 
             <button
               type="button"
               onClick={() => setSelectedItem(it)}
-              className="w-full py-2 rounded-lg bg-[#143A28] text-white text-xs font-semibold uppercase tracking-wide hover:bg-[#1B4D36] transition-colors cursor-pointer"
+              className="liquid-btn w-full py-2 rounded-xl bg-[#174D35] text-white text-xs font-semibold uppercase tracking-wide hover:bg-[#1E6344] transition-colors cursor-pointer"
             >
               View Product
             </button>
             <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
+              <MorphAddButton
                 disabled={!inStock}
-                onClick={() => quickAdd(it, false)}
-                className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border border-[#D8E2DB] text-[#143A28] text-[11px] font-semibold hover:bg-[#F2F7F3] disabled:opacity-50 cursor-pointer"
-              >
-                <ShoppingCart className="w-3 h-3" />
-                Add
-              </button>
+                onAdd={() => quickAdd(it, false)}
+                label="Add"
+                className="py-1.5 text-[11px]"
+              />
               <button
                 type="button"
                 disabled={!inStock}
                 onClick={() => quickAdd(it, true)}
-                className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#F5C52C] text-[#142019] text-[11px] font-semibold hover:bg-[#E7B61E] disabled:opacity-50 cursor-pointer"
+                className="liquid-btn inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-[#F5C52C] text-[#14221A] text-[11px] font-semibold hover:bg-[#E7B61E] disabled:opacity-50 cursor-pointer"
               >
                 <Zap className="w-3 h-3" />
                 Buy Now
@@ -287,27 +293,32 @@ export function PlantsStorePage({
             </div>
           </div>
         </div>
-      </article>
+      </GlassTiltCard>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-[#142019] pb-24 md:pb-0">
-      {/* Top Announcement Strip (matching Ugaoo reference) */}
-      <div className="bg-[#143A28] text-white text-[11px] sm:text-xs">
+    <div className="min-h-screen bg-transparent text-[#14221A] pb-24 md:pb-0">
+      {/* Top Announcement Strip */}
+      <div className="bg-[#174D35] text-white text-[11px] sm:text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap">
           <span>Free Delivery Above {formatCurrency(1500, currency)}</span>
-          <span className="hidden md:inline text-[#CBE4D3]">|</span>
+          <span className="hidden md:inline text-[#DDF2E2]">|</span>
           <span className="hidden md:inline">Cashfree Online Payment & Cash on Delivery (COD) Available</span>
-          <span className="hidden lg:inline text-[#CBE4D3]">|</span>
+          <span className="hidden lg:inline text-[#DDF2E2]">|</span>
           <a href="#bulk-orders" className="text-[#F5C52C] font-semibold hover:underline">
             Bulk & Corporate Orders
           </a>
         </div>
       </div>
 
-      {/* Store Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#D8E2DB] safe-top">
+      {/* Store Header — Morphing Liquid Glass */}
+      <header
+        className={cn(
+          'sticky top-0 z-40 transition-all duration-300 safe-top',
+          scrolled ? 'glass-nav-scrolled' : 'glass-nav'
+        )}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
             <button
@@ -371,14 +382,20 @@ export function PlantsStorePage({
               type="button"
               onClick={openCart}
               aria-label={`Open cart with ${itemCount} items`}
-              className="relative inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#D8E2DB] bg-white text-[#143A28] text-sm font-semibold hover:bg-[#F2F7F3] cursor-pointer whitespace-nowrap shrink-0"
+              className="liquid-btn relative inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-white/80 bg-white/75 text-[#174D35] text-sm font-semibold hover:bg-white cursor-pointer whitespace-nowrap shrink-0"
             >
               <ShoppingCart className="w-4 h-4" />
               <span className="hidden sm:inline">Cart</span>
               {itemCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#143A28] text-white text-[11px] font-mono tabular-nums">
+                <motion.span
+                  key={itemCount}
+                  initial={{ scale: 0.55 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+                  className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#174D35] text-white text-[11px] font-mono tabular-nums"
+                >
                   {itemCount}
-                </span>
+                </motion.span>
               )}
             </button>
 
@@ -664,19 +681,21 @@ export function PlantsStorePage({
               </div>
             </div>
 
-            <div className="lg:col-span-5 min-h-[260px] bg-[#0C2218]">
+            <div className="lg:col-span-5 min-h-[280px] bg-[#F5F8F4] flex items-center justify-center p-6">
               <img
-                src={STUDIO_IMAGES.terraceGarden}
-                alt="Corporate and bulk plant landscaping delivery"
-                className="w-full h-full object-cover"
+                src={ISOMETRIC_ASSETS.deliveryTruck}
+                alt="RS Landscaping isometric delivery truck loaded with potted plants and kraft boxes"
+                className="w-full h-full max-h-[340px] object-contain iso-float rounded-2xl"
+                loading="lazy"
+                decoding="async"
               />
             </div>
           </div>
         </section>
 
         {/* Store Trust Strip */}
-        <section className="bg-white border-t border-[#D8E2DB]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm text-[#45564C]">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10">
+          <div className="glass-panel px-6 py-7 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm text-[#45564C]">
             <div className="flex items-center gap-3">
               <Truck className="w-5 h-5 text-[#143A28] shrink-0" />
               <div>

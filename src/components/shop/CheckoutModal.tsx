@@ -216,20 +216,21 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={handleClose}
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 bg-[#0F3323]/40 backdrop-blur-[4px]"
           />
 
           <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            className="relative z-10 w-full max-w-4xl max-h-[92dvh] bg-[#F8FAF8] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl border border-[#D8E2DB] safe-bottom"
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            className="relative z-10 w-full max-w-4xl max-h-[92dvh] bg-[#F5F8F4]/92 backdrop-blur-2xl rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-white/85 safe-bottom"
           >
             {/* Header */}
-            <div className="px-5 sm:px-6 h-16 bg-white border-b border-[#D8E2DB] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 h-16 bg-white/75 backdrop-blur-md border-b border-white/80 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <Truck className="w-5 h-5 text-[#143A28]" />
-                <h2 className="font-display text-lg sm:text-xl text-[#142019]">
+                <Truck className="w-5 h-5 text-[#174D35]" />
+                <h2 className="font-display text-lg sm:text-xl text-[#14221A]">
                   Secure Checkout & Delivery
                 </h2>
               </div>

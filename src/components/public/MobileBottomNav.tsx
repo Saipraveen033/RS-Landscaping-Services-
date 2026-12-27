@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Home, ShoppingBag, MapPin, ShoppingCart, Shield } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -23,28 +24,49 @@ export function MobileBottomNav({
 }: MobileBottomNavProps) {
   const itemClass = (isActive: boolean) =>
     cn(
-      'flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[54px] text-[10px] font-semibold transition cursor-pointer relative',
-      isActive ? 'text-[#143A28]' : 'text-[#5A6B60] active:text-[#143A28]'
+      'relative flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[54px] text-[10px] font-semibold transition-colors cursor-pointer z-10',
+      isActive ? 'text-[#174D35]' : 'text-[#52665A] active:text-[#174D35]'
     );
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#D8E2DB] shadow-[0_-6px_24px_rgba(12,34,24,0.08)] safe-bottom no-print"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 px-2.5 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-1 pointer-events-none no-print"
       aria-label="Mobile quick navigation"
     >
-      <div className="grid grid-cols-5 items-stretch max-w-lg mx-auto">
+      <div className="pointer-events-auto glass-panel-strong grid grid-cols-5 items-stretch max-w-lg mx-auto rounded-[22px] p-1">
         <button type="button" onClick={onGoHome} className={itemClass(active === 'home')}>
-          <Home className={cn('w-5 h-5', active === 'home' && 'fill-[#E7F0EA]')} />
+          {active === 'home' && (
+            <motion.span
+              layoutId="mobile-nav-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0.5 rounded-[16px] bg-[#DDF2E2]/85 border border-white/80 -z-10"
+            />
+          )}
+          <Home className="w-5 h-5" />
           <span>Home</span>
         </button>
 
         <button type="button" onClick={onGoPlants} className={itemClass(active === 'plants')}>
-          <ShoppingBag className={cn('w-5 h-5', active === 'plants' && 'fill-[#E7F0EA]')} />
+          {active === 'plants' && (
+            <motion.span
+              layoutId="mobile-nav-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0.5 rounded-[16px] bg-[#DDF2E2]/85 border border-white/80 -z-10"
+            />
+          )}
+          <ShoppingBag className="w-5 h-5" />
           <span>Plants</span>
         </button>
 
         <button type="button" onClick={onGoSiteVisit} className={itemClass(active === 'site-visit')}>
-          <MapPin className={cn('w-5 h-5', active === 'site-visit' && 'fill-[#E7F0EA]')} />
+          {active === 'site-visit' && (
+            <motion.span
+              layoutId="mobile-nav-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0.5 rounded-[16px] bg-[#DDF2E2]/85 border border-white/80 -z-10"
+            />
+          )}
+          <MapPin className="w-5 h-5" />
           <span>Site Visit</span>
         </button>
 
@@ -52,9 +74,15 @@ export function MobileBottomNav({
           <div className="relative">
             <ShoppingCart className="w-5 h-5" />
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] rounded-full bg-[#143A28] text-white text-[9px] font-bold flex items-center justify-center px-1 tabular-nums">
+              <motion.span
+                key={cartCount}
+                initial={{ scale: 0.6 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] rounded-full bg-[#174D35] text-white text-[9px] font-bold flex items-center justify-center px-1 tabular-nums shadow-sm"
+              >
                 {cartCount > 99 ? '99+' : cartCount}
-              </span>
+              </motion.span>
             )}
           </div>
           <span>Cart</span>

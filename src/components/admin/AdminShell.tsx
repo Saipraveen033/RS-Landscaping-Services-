@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
   Boxes,
@@ -180,9 +181,9 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
   const activeNav = NAV_ITEMS.find((n) => n.id === tab);
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] flex">
+    <div className="min-h-screen bg-transparent flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-[#143A28] text-white border-r border-[#0C2218] no-print">
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-[#174D35] text-white border-r border-white/10 shadow-[4px_0_32px_rgba(23,77,53,0.12)] no-print">
         <div className="px-4 py-3 border-b border-white/10">
           <div className="bg-white rounded-lg px-3 py-1.5 flex items-center justify-center">
             <img
@@ -306,7 +307,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 min-h-16 bg-white border-b border-[#D8E2DB] px-4 sm:px-8 flex items-center justify-between gap-3 safe-top no-print">
+        <header className="sticky top-0 z-30 min-h-16 glass-nav px-4 sm:px-8 flex items-center justify-between gap-3 safe-top no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -340,11 +341,18 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-28 rounded-xl bg-white border border-[#D8E2DB] animate-pulse" />
+                <div key={i} className="h-28 rounded-2xl glass-panel animate-pulse" />
               ))}
             </div>
           ) : (
-            <>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              >
               {tab === 'dashboard' && (
                 <DashboardOverview
                   plants={plants}
@@ -458,7 +466,8 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                   seeding={seeding}
                 />
               )}
-            </>
+              </motion.div>
+            </AnimatePresence>
           )}
         </main>
       </div>

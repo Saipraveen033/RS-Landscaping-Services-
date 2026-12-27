@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -35,33 +36,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ notify }}>
       {children}
       <div
-        className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print"
+        className="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none no-print"
         aria-live="polite"
       >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={cn(
-              'pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-lg border bg-white shadow-lg text-sm transition-all',
-              t.kind === 'success' && 'border-[#B6D4BE] text-[#143A28]',
-              t.kind === 'error' && 'border-red-200 text-red-800',
-              t.kind === 'info' && 'border-[#D8E2DB] text-[#142019]'
-            )}
-          >
-            {t.kind === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#1B4D36]" />}
-            {t.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />}
-            {t.kind === 'info' && <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#5A6B60]" />}
-            <span className="flex-1 leading-snug">{t.message}</span>
-            <button
-              type="button"
-              onClick={() => dismiss(t.id)}
-              aria-label="Dismiss notification"
-              className="text-[#5A6B60] hover:text-[#142019] cursor-pointer"
+        <AnimatePresence initial={false}>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              layout
+              initial={{ opacity: 0, y: 18, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 24, scale: 0.95 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className={cn(
+                'pointer-events-auto glass-panel-strong flex items-start gap-3 px-4 py-3 text-sm rounded-2xl',
+                t.kind === 'success' && 'border-[#72B879]/55 text-[#174D35]',
+                t.kind === 'error' && 'border-red-300/75 text-red-800',
+                t.kind === 'info' && 'border-white/85 text-[#14221A]'
+              )}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
+              {t.kind === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#258653]" />}
+              {t.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />}
+              {t.kind === 'info' && <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#52665A]" />}
+              <span className="flex-1 leading-snug font-medium">{t.message}</span>
+              <button
+                type="button"
+                onClick={() => dismiss(t.id)}
+                aria-label="Dismiss notification"
+                className="text-[#52665A] hover:text-[#174D35] cursor-pointer p-0.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

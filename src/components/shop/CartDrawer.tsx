@@ -4,6 +4,7 @@ import { Minus, Plus, ShieldCheck, ShoppingBag, Trash2, Truck, X } from 'lucide-
 import { useCart } from '../../context/CartContext';
 import { formatCurrency } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
+import { AnimatedPrice } from '../ui/LiquidGlass';
 
 interface CartDrawerProps {
   currencySymbol: string;
@@ -43,15 +44,15 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeCart}
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-[#0F3323]/35 backdrop-blur-[3px]"
           />
 
           <motion.aside
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ type: 'tween', duration: 0.24 }}
-            className="relative z-10 w-full max-w-md bg-white h-[100dvh] flex flex-col shadow-xl safe-top safe-bottom"
+            transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+            className="relative z-10 w-full max-w-md bg-white/84 backdrop-blur-2xl border-l border-white/85 h-[100dvh] flex flex-col shadow-2xl safe-top safe-bottom"
             aria-label="Shopping cart"
           >
             {/* Header */}
@@ -213,32 +214,40 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
 
             {/* Footer Price Summary */}
             {items.length > 0 && (
-              <div className="border-t border-[#D8E2DB] bg-[#F8FAF8] p-5 space-y-4 shrink-0">
+              <div className="border-t border-white/80 bg-[#F5F8F4]/78 backdrop-blur-md p-5 space-y-4 shrink-0">
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between text-[#45564C]">
+                  <div className="flex justify-between text-[#52665A]">
                     <span>Price ({itemCount} {itemCount === 1 ? 'item' : 'items'})</span>
-                    <span className="font-mono tabular-nums">{formatCurrency(mrpTotal, currencySymbol)}</span>
+                    <span className="font-mono tabular-nums">
+                      <AnimatedPrice value={mrpTotal} currencySymbol={currencySymbol} />
+                    </span>
                   </div>
                   {discountSavings > 0 && (
-                    <div className="flex justify-between text-[#1B4D36]">
+                    <div className="flex justify-between text-[#258653] font-medium">
                       <span>Discount</span>
-                      <span className="font-mono tabular-nums">− {formatCurrency(discountSavings, currencySymbol)}</span>
+                      <span className="font-mono tabular-nums">
+                        − <AnimatedPrice value={discountSavings} currencySymbol={currencySymbol} />
+                      </span>
                     </div>
                   )}
-                  <div className="flex justify-between text-[#45564C]">
+                  <div className="flex justify-between text-[#52665A]">
                     <span>Delivery Charges</span>
-                    <span className={deliveryFee === 0 ? 'text-[#1B4D36] font-medium' : 'font-mono tabular-nums'}>
+                    <span className={deliveryFee === 0 ? 'text-[#258653] font-medium' : 'font-mono tabular-nums'}>
                       {deliveryFee === 0 ? 'FREE' : formatCurrency(deliveryFee, currencySymbol)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-base font-semibold text-[#142019] pt-2.5 border-t border-[#D8E2DB]">
+                  <div className="flex justify-between text-base font-semibold text-[#14221A] pt-2.5 border-t border-[#CFE0D4]">
                     <span>Total Amount</span>
-                    <span className="font-mono tabular-nums">
-                      {subtotal > 0 ? formatCurrency(totalAmount, currencySymbol) : 'Quote on call'}
+                    <span className="font-mono tabular-nums text-[#174D35]">
+                      {subtotal > 0 ? (
+                        <AnimatedPrice value={totalAmount} currencySymbol={currencySymbol} />
+                      ) : (
+                        'Quote on call'
+                      )}
                     </span>
                   </div>
                   {discountSavings > 0 && (
-                    <p className="text-xs font-medium text-[#1B4D36]">
+                    <p className="text-xs font-medium text-[#258653]">
                       You save {formatCurrency(discountSavings, currencySymbol)} on this order.
                     </p>
                   )}
@@ -252,7 +261,7 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
                 <button
                   type="button"
                   onClick={() => openCheckout()}
-                  className="w-full py-3 rounded-lg bg-[#143A28] text-white text-sm font-semibold hover:bg-[#1B4D36] transition-colors cursor-pointer"
+                  className="liquid-btn w-full py-3 rounded-xl bg-[#174D35] text-white text-sm font-semibold hover:bg-[#1E6344] shadow-[0_10px_24px_-8px_rgba(23,77,53,0.5)] transition-colors cursor-pointer"
                 >
                   Proceed to Checkout
                 </button>

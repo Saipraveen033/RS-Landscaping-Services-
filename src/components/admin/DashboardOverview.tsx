@@ -153,76 +153,76 @@ export function DashboardOverview({
             key={kpi.label}
             type="button"
             onClick={() => onNavigate(kpi.tab)}
-            className="text-left bg-white border border-[#D8E2DB] rounded-xl p-5 hover:border-[#8AA391] transition-colors cursor-pointer"
+            className="glass-card text-left p-5 hover:-translate-y-0.5 cursor-pointer"
           >
-            <p className="text-xs text-[#5A6B60] mb-2">{kpi.label}</p>
-            <p className="font-mono text-2xl font-medium text-[#142019] tabular-nums">{kpi.value}</p>
-            <p className="text-xs text-[#76877C] mt-1">{kpi.sub}</p>
+            <p className="text-xs text-[#52665A] mb-2">{kpi.label}</p>
+            <p className="font-mono text-2xl font-medium text-[#174D35] tabular-nums">{kpi.value}</p>
+            <p className="text-xs text-[#6B8073] mt-1">{kpi.sub}</p>
           </button>
         ))}
       </div>
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#D8E2DB] rounded-xl p-6">
-          <h3 className="text-sm font-semibold text-[#142019] mb-1">Monthly Enquiries</h3>
-          <p className="text-xs text-[#5A6B60] mb-5">Customer enquiries saved over the past 6 months</p>
+        <div className="glass-panel p-6">
+          <h3 className="text-sm font-semibold text-[#14221A] mb-1">Monthly Enquiries</h3>
+          <p className="text-xs text-[#52665A] mb-5">Customer enquiries saved over the past 6 months</p>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyEnquiries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7F0EA" />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#5A6B60' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#5A6B60' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDF2E2" />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#52665A' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#52665A' }} />
                 <Tooltip />
-                <Bar dataKey="enquiries" fill="#143A28" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="enquiries" fill="#174D35" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-white border border-[#D8E2DB] rounded-xl p-6">
-          <h3 className="text-sm font-semibold text-[#142019] mb-1">Popular Plants</h3>
-          <p className="text-xs text-[#5A6B60] mb-5">Top nursery specimens by catalog interest</p>
+        <div className="glass-panel p-6">
+          <h3 className="text-sm font-semibold text-[#14221A] mb-1">Popular Plants</h3>
+          <p className="text-xs text-[#52665A] mb-5">Top nursery specimens by catalog interest</p>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={popularPlants} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7F0EA" />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#5A6B60' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDF2E2" />
+                <XAxis type="number" tick={{ fontSize: 11, fill: '#52665A' }} />
                 <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11, fill: '#45564C' }} />
                 <Tooltip />
-                <Bar dataKey="views" fill="#246346" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="views" fill="#258653" radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-white border border-[#D8E2DB] rounded-xl p-6">
-          <h3 className="text-sm font-semibold text-[#142019] mb-1">Most Viewed Services</h3>
-          <p className="text-xs text-[#5A6B60] mb-5">Interest across active landscaping services</p>
+        <div className="glass-panel p-6">
+          <h3 className="text-sm font-semibold text-[#14221A] mb-1">Most Viewed Services</h3>
+          <p className="text-xs text-[#52665A] mb-5">Interest across active landscaping services</p>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={serviceStats}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7F0EA" />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5A6B60' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#5A6B60' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDF2E2" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#52665A' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#52665A' }} />
                 <Tooltip />
-                <Bar dataKey="views" fill="#2E7A56" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="views" fill="#72B879" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-white border border-[#D8E2DB] rounded-xl p-6">
-          <h3 className="text-sm font-semibold text-[#142019] mb-1">Quotation Value Pipeline</h3>
-          <p className="text-xs text-[#5A6B60] mb-5">Total quoted value ({currencySymbol}) grouped by status</p>
+        <div className="glass-panel p-6">
+          <h3 className="text-sm font-semibold text-[#14221A] mb-1">Quotation Value Pipeline</h3>
+          <p className="text-xs text-[#52665A] mb-5">Total quoted value ({currencySymbol}) grouped by status</p>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={quotationPipeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7F0EA" />
-                <XAxis dataKey="status" tick={{ fontSize: 12, fill: '#5A6B60' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#5A6B60' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDF2E2" />
+                <XAxis dataKey="status" tick={{ fontSize: 12, fill: '#52665A' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#52665A' }} />
                 <Tooltip formatter={(val) => formatCurrency(Number(val), currencySymbol)} />
-                <Bar dataKey="value" fill="#1B4D36" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="value" fill="#1E6344" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -230,7 +230,7 @@ export function DashboardOverview({
       </div>
 
       {/* Recent Activities */}
-      <div className="bg-white border border-[#D8E2DB] rounded-xl p-6">
+      <div className="glass-panel p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-[#142019]">Recent Activities</h3>
           <span className="text-xs text-[#5A6B60] tabular-nums">{activities.length} logged</span>

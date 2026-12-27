@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './components/Toast';
@@ -160,71 +160,83 @@ function AppContent() {
     </div>
   ) : null;
 
-  if (route === 'admin') {
-    if (!authReady || !isAdmin) {
-      return (
-        <>
-          {quotaBanner}
-          <AdminLogin onBackToSite={navigatePublic} />
-        </>
-      );
-    }
-    return (
-      <>
-        {quotaBanner}
-        <AdminShell
-          onBackToSite={navigatePublic}
-          onPublicDataChanged={loadPublic}
-          onPreviewPlant={(p) => setPreviewPlant(p)}
-        />
-        {previewPlant && (
-          <PlantDetailView
-            plant={previewPlant}
-            currencySymbol={content.currencySymbol || '₹'}
-            whatsappNumber={content.whatsappNumber}
-            onClose={() => setPreviewPlant(null)}
-            onEnquire={() => {
-              setPreviewPlant(null);
-              navigatePublic();
-            }}
-          />
-        )}
-      </>
-    );
-  }
-
-  if (route === 'store') {
-    return (
-      <>
-        {quotaBanner}
-        <PlantsStorePage
-          content={content}
-          plants={shownPlants}
-          products={shownProducts}
-          onBackHome={navigatePublic}
-          onOpenAdmin={navigateAdmin}
-        />
-      </>
-    );
-  }
-
   return (
     <>
       {quotaBanner}
-      <PublicSite
-        content={content}
-        siteVisitSettings={siteVisitSettings}
-        plants={shownPlants}
-        products={shownProducts}
-        services={shownServices}
-        projects={shownProjects}
-        testimonials={shownTestimonials}
-        loading={loadingPublic}
-        onOpenAdmin={navigateAdmin}
-        onOpenStore={navigateStore}
-        previewPlant={previewPlant}
-        onClearPreviewPlant={() => setPreviewPlant(null)}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        {route === 'admin' ? (
+          <motion.div
+            key={!authReady || !isAdmin ? 'admin-login' : 'admin-shell'}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {!authReady || !isAdmin ? (
+              <AdminLogin onBackToSite={navigatePublic} />
+            ) : (
+              <>
+                <AdminShell
+                  onBackToSite={navigatePublic}
+                  onPublicDataChanged={loadPublic}
+                  onPreviewPlant={(p) => setPreviewPlant(p)}
+                />
+                {previewPlant && (
+                  <PlantDetailView
+                    plant={previewPlant}
+                    currencySymbol={content.currencySymbol || '₹'}
+                    whatsappNumber={content.whatsappNumber}
+                    onClose={() => setPreviewPlant(null)}
+                    onEnquire={() => {
+                      setPreviewPlant(null);
+                      navigatePublic();
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </motion.div>
+        ) : route === 'store' ? (
+          <motion.div
+            key="store"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <PlantsStorePage
+              content={content}
+              plants={shownPlants}
+              products={shownProducts}
+              onBackHome={navigatePublic}
+              onOpenAdmin={navigateAdmin}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="public"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <PublicSite
+              content={content}
+              siteVisitSettings={siteVisitSettings}
+              plants={shownPlants}
+              products={shownProducts}
+              services={shownServices}
+              projects={shownProjects}
+              testimonials={shownTestimonials}
+              loading={loadingPublic}
+              onOpenAdmin={navigateAdmin}
+              onOpenStore={navigateStore}
+              previewPlant={previewPlant}
+              onClearPreviewPlant={() => setPreviewPlant(null)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
