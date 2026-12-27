@@ -73,6 +73,8 @@ export function ServiceBookingModal({
   const {
     profile,
     extras,
+    effectiveName,
+    effectivePhone,
     defaultAddress,
     updateProfile,
     saveDefaultAddress,
@@ -147,13 +149,9 @@ export function ServiceBookingModal({
     extras.preferredTimeSlot || BOOKING_TIME_SLOTS[1]
   );
 
-  // Auto-populated from saved profile (never ask twice!)
-  const [customerName, setCustomerName] = useState<string>(
-    profile?.displayName || user?.displayName || ''
-  );
-  const [customerPhone, setCustomerPhone] = useState<string>(
-    profile?.phone || extras.verifiedPhone || ''
-  );
+  // Auto-populated from saved profile or quick sign-in (never ask twice!)
+  const [customerName, setCustomerName] = useState<string>(effectiveName || '');
+  const [customerPhone, setCustomerPhone] = useState<string>(effectivePhone || '');
   const [address, setAddress] = useState<string>(defaultAddress?.address || '');
   const [pincode, setPincode] = useState<string>(defaultAddress?.pincode || '');
   const [areaSummary, setAreaSummary] = useState<string>('');
@@ -166,18 +164,18 @@ export function ServiceBookingModal({
 
   // Keep auto-filled fields in sync once profile finishes loading
   useEffect(() => {
-    if (!customerName && (profile?.displayName || user?.displayName)) {
-      setCustomerName(profile?.displayName || user?.displayName || '');
+    if (!customerName && effectiveName) {
+      setCustomerName(effectiveName);
     }
-    if (!customerPhone && (profile?.phone || extras.verifiedPhone)) {
-      setCustomerPhone(profile?.phone || extras.verifiedPhone || '');
+    if (!customerPhone && effectivePhone) {
+      setCustomerPhone(effectivePhone);
     }
     if (!address && defaultAddress?.address) {
       setAddress(defaultAddress.address);
       setPincode(defaultAddress.pincode || '');
       setEditingAddress(false);
     }
-  }, [profile, extras, defaultAddress, user, customerName, customerPhone, address]);
+  }, [effectiveName, effectivePhone, defaultAddress, customerName, customerPhone, address]);
 
   const activeCategory =
     mergedCategories.find((c) => c.id === selectedCatId) || mergedCategories[0];

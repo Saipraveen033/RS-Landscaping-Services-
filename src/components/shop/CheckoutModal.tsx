@@ -42,7 +42,8 @@ const CASHFREE_CHANNELS = [
 
 export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: CheckoutModalProps) {
   const { notify } = useToast();
-  const { profile, defaultAddress, recordLocalOrder } = useCustomerProfile();
+  const { effectiveName, effectivePhone, effectiveEmail, defaultAddress, recordLocalOrder } =
+    useCustomerProfile();
   const {
     items,
     itemCount,
@@ -85,14 +86,21 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
     if (isCheckoutOpen) {
       setForm((prev) => ({
         ...prev,
-        customerName: prev.customerName || profile?.displayName || '',
-        customerPhone: prev.customerPhone || profile?.phone || '',
-        customerEmail: prev.customerEmail || profile?.email || '',
+        customerName: prev.customerName || effectiveName || '',
+        customerPhone: prev.customerPhone || effectivePhone || '',
+        customerEmail: prev.customerEmail || effectiveEmail || '',
         deliveryAddress: prev.deliveryAddress || defaultAddress?.address || '',
         pincode: prev.pincode || defaultAddress?.pincode || '',
       }));
     }
-  }, [isCheckoutOpen, checkoutOrderType, profile, defaultAddress]);
+  }, [
+    isCheckoutOpen,
+    checkoutOrderType,
+    effectiveName,
+    effectivePhone,
+    effectiveEmail,
+    defaultAddress,
+  ]);
 
   const handleClose = () => {
     setReceiptData(null);

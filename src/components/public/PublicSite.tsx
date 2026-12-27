@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   ShoppingCart,
+  User,
   UserCheck,
   Volume2,
   VolumeX,
@@ -53,6 +54,7 @@ import { MobileBottomNav } from './MobileBottomNav';
 import { GlassTiltCard, ISOMETRIC_ASSETS } from '../ui/LiquidGlass';
 import { ServicesBookingShowcase } from './ServicesBookingShowcase';
 import { WorkerProfile, WorkerRole } from '../../types/serviceBooking';
+import { QuickLoginModal } from '../customer/QuickLoginModal';
 
 interface PublicSiteProps {
   content: SiteContent;
@@ -95,8 +97,12 @@ export function PublicSite({
 }: PublicSiteProps) {
   const { notify } = useToast();
   const { user } = useAuth();
-  const { profile, extras, defaultAddress } = useCustomerProfile();
-  const firstName = (profile?.displayName || user?.displayName || '').trim().split(/\s+/)[0];
+  const { profile, extras, defaultAddress, effectiveName, hasCustomerDetails } =
+    useCustomerProfile();
+  const [quickLoginOpen, setQuickLoginOpen] = useState(false);
+  const firstName = (effectiveName || profile?.displayName || user?.displayName || '')
+    .trim()
+    .split(/\s+/)[0];
   const openAccountTab = (targetTab: 'bookings' | 'orders' | 'support' | 'profile') => {
     try {
       sessionStorage.setItem('rs_account_tab', targetTab);
@@ -344,25 +350,40 @@ export function PublicSite({
             </button>
           </nav>
 
-          {/* Zone 3: Saved Customer Pill + Cart + Book Service */}
+          {/* Zone 3: User Icon + Cart + Book Service + Menu */}
           <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton compact className="hidden xl:inline-flex" />
             <button
               type="button"
-              onClick={() => openAccountTab(user ? 'profile' : 'bookings')}
-              aria-label="Customer profile and bookings"
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D8E2DB] bg-white/80 text-[#174D35] text-xs font-semibold hover:bg-[#DDF2E2]/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => {
+                if (user) {
+                  openAccountTab('profile');
+                } else {
+                  setQuickLoginOpen(true);
+                }
+              }}
+              aria-label={
+                user || hasCustomerDetails
+                  ? `Open profile (${firstName || 'Account'})`
+                  : 'Quick sign in'
+              }
+              title={user || hasCustomerDetails ? firstName || 'My Account' : 'Quick Sign In'}
+              className="liquid-btn relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-white/80 bg-white/75 text-[#174D35] hover:bg-white/95 shadow-xs transition-colors shrink-0 cursor-pointer"
             >
               {extras.photoUrl || user?.photoURL ? (
                 <img
                   src={extras.photoUrl || user?.photoURL || ''}
                   alt={firstName || 'Profile'}
-                  className="w-5 h-5 rounded-full object-cover"
+                  className="w-6 h-6 rounded-full object-cover"
                 />
-              ) : (
+              ) : user || hasCustomerDetails ? (
                 <UserCheck className="w-4 h-4 text-[#258653]" />
+              ) : (
+                <User className="w-4 h-4 text-[#174D35]" />
               )}
-              <span>{firstName ? firstName : 'Sign In'}</span>
+              {!user && hasCustomerDetails && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#258653] ring-2 ring-white" />
+              )}
             </button>
             <button
               type="button"
@@ -1634,6 +1655,8 @@ export function PublicSite({
         onOpenCart={openCart}
         onOpenAdmin={onOpenAdmin}
       />
+
+      {quickLoginOpen && <QuickLoginModal onClose={() => setQuickLoginOpen(false)} />}
     </div>
   );
 }
