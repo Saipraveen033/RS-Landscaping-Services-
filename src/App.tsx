@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './components/Toast';
@@ -35,6 +35,11 @@ import { AdminLogin } from './components/admin/AdminLogin';
 import { AdminShell } from './components/admin/AdminShell';
 import { PlantDetailView } from './components/public/PlantDetailView';
 import { PlantsStorePage } from './components/shop/PlantsStorePage';
+import { CustomerDashboard } from './components/customer/CustomerDashboard';
+import { ServicesPage } from './components/services/ServicesPage';
+import { ServiceBookingModal } from './components/booking/ServiceBookingModal';
+import { fetchWorkers } from './lib/serviceBookingService';
+import { WorkerProfile, WorkerRole } from './types/serviceBooking';
 import { PDF_CATALOGUE_PRODUCTS } from './data/pdfCatalogue';
 
 const PREVIEW_PLANTS: Plant[] = INITIAL_STARTER_PLANTS.map((p, idx) => ({ ...p, id: `starter-plant-${idx}` }));
@@ -48,13 +53,21 @@ const PREVIEW_TESTIMONIALS: Testimonial[] = INITIAL_STARTER_TESTIMONIALS.map((t,
 
 function AppContent() {
   const { authReady, isAdmin } = useAuth();
-  const [route, setRoute] = useState<'public' | 'store' | 'admin'>(() => {
+  const [route, setRoute] = useState<'public' | 'store' | 'services' | 'admin' | 'account'>(() => {
     if (window.location.hash === '#admin') return 'admin';
     if (window.location.hash === '#store') return 'store';
+    if (window.location.hash === '#services') return 'services';
+    if (window.location.hash === '#account') return 'account';
     return 'public';
   });
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [previewPlant, setPreviewPlant] = useState<Plant | null>(null);
+  const [bookingModal, setBookingModal] = useState<{
+    open: boolean;
+    mode: 'service' | 'worker';
+    serviceId?: string;
+    workerRole?: WorkerRole;
+  }>({ open: false, mode: 'service' });
 
   const [content, setContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [siteVisitSettings, setSiteVisitSettings] = useState<SiteVisitSettings>(DEFAULT_SITE_VISIT_SETTINGS);
@@ -63,12 +76,13 @@ function AppContent() {
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [workers, setWorkers] = useState<WorkerProfile[]>([]);
   const [hasLiveCatalog, setHasLiveCatalog] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   const loadPublic = useCallback(async () => {
     try {
-      const [sc, svs, pl, pr, sv, pj, tm] = await Promise.all([
+      const [sc, svs, pl, pr, sv, pj, tm, wk] = await Promise.all([
         fetchSiteContent().catch(() => null),
         fetchSiteVisitSettings().catch(() => null),
         fetchPlants().catch(() => [] as Plant[]),
@@ -76,6 +90,7 @@ function AppContent() {
         fetchServices().catch(() => [] as ServiceItem[]),
         fetchProjects(false).catch(() => [] as ProjectItem[]),
         fetchTestimonials().catch(() => [] as Testimonial[]),
+        fetchWorkers().catch(() => [] as WorkerProfile[]),
       ]);
       if (sc) setContent(sc);
       if (svs) {
@@ -93,6 +108,7 @@ function AppContent() {
       setServices(sv);
       setProjects(pj);
       setTestimonials(tm);
+      setWorkers(wk);
     } finally {
       setLoadingPublic(false);
     }
@@ -112,6 +128,8 @@ function AppContent() {
     const onHashChange = () => {
       if (window.location.hash === '#admin') setRoute('admin');
       else if (window.location.hash === '#store') setRoute('store');
+      else if (window.location.hash === '#services') setRoute('services');
+      else if (window.location.hash === '#account') setRoute('account');
       else setRoute('public');
     };
     window.addEventListener('hashchange', onHashChange);
@@ -121,20 +139,40 @@ function AppContent() {
   const navigateAdmin = () => {
     window.location.hash = 'admin';
     setRoute('admin');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   };
 
   const navigateStore = () => {
     window.location.hash = 'store';
     setRoute('store');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
+  };
+
+  const navigateServices = () => {
+    window.location.hash = 'services';
+    setRoute('services');
+    window.scrollTo(0, 0);
+  };
+
+  const navigateAccount = () => {
+    window.location.hash = 'account';
+    setRoute('account');
+    window.scrollTo(0, 0);
   };
 
   const navigatePublic = () => {
     window.location.hash = '';
     setRoute('public');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
     void loadPublic();
+  };
+
+  const openBookService = (serviceId?: string) => {
+    setBookingModal({ open: true, mode: 'service', serviceId });
+  };
+
+  const openBookWorker = (workerRole?: WorkerRole) => {
+    setBookingModal({ open: true, mode: 'worker', workerRole });
   };
 
   const shownPlants = hasLiveCatalog ? plants : PREVIEW_PLANTS;
@@ -163,80 +201,129 @@ function AppContent() {
   return (
     <>
       {quotaBanner}
-      <AnimatePresence mode="wait" initial={false}>
-        {route === 'admin' ? (
-          <motion.div
-            key={!authReady || !isAdmin ? 'admin-login' : 'admin-shell'}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {!authReady || !isAdmin ? (
-              <AdminLogin onBackToSite={navigatePublic} />
-            ) : (
-              <>
-                <AdminShell
-                  onBackToSite={navigatePublic}
-                  onPublicDataChanged={loadPublic}
-                  onPreviewPlant={(p) => setPreviewPlant(p)}
+      {route === 'admin' ? (
+        <motion.div
+          key={!authReady || !isAdmin ? 'admin-login' : 'admin-shell'}
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          {!authReady || !isAdmin ? (
+            <AdminLogin onBackToSite={navigatePublic} />
+          ) : (
+            <>
+              <AdminShell
+                onBackToSite={navigatePublic}
+                onPublicDataChanged={loadPublic}
+                onPreviewPlant={(p) => setPreviewPlant(p)}
+              />
+              {previewPlant && (
+                <PlantDetailView
+                  plant={previewPlant}
+                  currencySymbol={content.currencySymbol || '₹'}
+                  whatsappNumber={content.whatsappNumber}
+                  onClose={() => setPreviewPlant(null)}
+                  onEnquire={() => {
+                    setPreviewPlant(null);
+                    navigatePublic();
+                  }}
                 />
-                {previewPlant && (
-                  <PlantDetailView
-                    plant={previewPlant}
-                    currencySymbol={content.currencySymbol || '₹'}
-                    whatsappNumber={content.whatsappNumber}
-                    onClose={() => setPreviewPlant(null)}
-                    onEnquire={() => {
-                      setPreviewPlant(null);
-                      navigatePublic();
-                    }}
-                  />
-                )}
-              </>
-            )}
-          </motion.div>
-        ) : route === 'store' ? (
-          <motion.div
-            key="store"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <PlantsStorePage
-              content={content}
-              plants={shownPlants}
-              products={shownProducts}
-              onBackHome={navigatePublic}
-              onOpenAdmin={navigateAdmin}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="public"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <PublicSite
-              content={content}
-              siteVisitSettings={siteVisitSettings}
-              plants={shownPlants}
-              products={shownProducts}
-              services={shownServices}
-              projects={shownProjects}
-              testimonials={shownTestimonials}
-              loading={loadingPublic}
-              onOpenAdmin={navigateAdmin}
-              onOpenStore={navigateStore}
-              previewPlant={previewPlant}
-              onClearPreviewPlant={() => setPreviewPlant(null)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+              )}
+            </>
+          )}
+        </motion.div>
+      ) : route === 'store' ? (
+        <motion.div
+          key="store"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <PlantsStorePage
+            content={content}
+            plants={shownPlants}
+            products={shownProducts}
+            onBackHome={navigatePublic}
+            onOpenAdmin={navigateAdmin}
+          />
+        </motion.div>
+      ) : route === 'services' ? (
+        <motion.div
+          key="services"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <ServicesPage
+            content={content}
+            services={shownServices}
+            workers={workers}
+            onBackHome={navigatePublic}
+            onOpenStore={navigateStore}
+            onOpenAccount={navigateAccount}
+            onOpenAdmin={navigateAdmin}
+            onBookService={openBookService}
+            onBookWorker={openBookWorker}
+          />
+        </motion.div>
+      ) : route === 'account' ? (
+        <motion.div
+          key="account"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <CustomerDashboard
+            content={content}
+            onBackHome={navigatePublic}
+            onOpenBooking={(m) => (m === 'worker' ? openBookWorker() : openBookService())}
+            onOpenStore={navigateStore}
+          />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="public"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <PublicSite
+            content={content}
+            siteVisitSettings={siteVisitSettings}
+            plants={shownPlants}
+            products={shownProducts}
+            services={shownServices}
+            projects={shownProjects}
+            testimonials={shownTestimonials}
+            loading={loadingPublic}
+            onOpenAdmin={navigateAdmin}
+            onOpenStore={navigateStore}
+            onOpenServices={navigateServices}
+            onOpenAccount={navigateAccount}
+            onBookService={openBookService}
+            onBookWorker={openBookWorker}
+            workers={workers}
+            previewPlant={previewPlant}
+            onClearPreviewPlant={() => setPreviewPlant(null)}
+          />
+        </motion.div>
+      )}
+      {bookingModal.open && (
+        <ServiceBookingModal
+          initialMode={bookingModal.mode}
+          initialServiceId={bookingModal.serviceId}
+          initialWorkerRole={bookingModal.workerRole}
+          services={shownServices}
+          workers={workers}
+          siteVisitSettings={siteVisitSettings}
+          currencySymbol={content.currencySymbol || '₹'}
+          onClose={() => setBookingModal((prev) => ({ ...prev, open: false }))}
+          onBooked={() => {
+            setBookingModal((prev) => ({ ...prev, open: false }));
+            navigateAccount();
+          }}
+        />
+      )}
     </>
   );
 }

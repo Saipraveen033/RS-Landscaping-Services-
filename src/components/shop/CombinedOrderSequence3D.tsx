@@ -34,43 +34,45 @@ export function CombinedOrderSequence3D({ data, onClose }: CombinedOrderSequence
   };
 
   return (
-    <AnimatePresence mode="wait">
-      {phase === 'receipt' ? (
-        <motion.div
-          key={`receipt-${runKey}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="fixed inset-0 z-[75]"
-        >
-          <ThermalReceipt3D
-            data={data}
-            titleLabel="Printing Order Bill"
-            onClose={onClose}
-            sequenceMode
-            sequenceDurationSec={3.6}
-            onSequenceComplete={() => setPhase('fulfillment')}
-            onSkipSequence={handleSkipAll}
-          />
-        </motion.div>
-      ) : (
-        <motion.div
-          key={`fulfillment-${runKey}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
-          className="fixed inset-0 z-[75]"
-        >
-          <OrderFulfillmentSequence3D
-            data={data}
-            startAtEnd={skipToConfirmed}
-            onReplayFull={handleReplayFull}
-            onClose={onClose}
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="fixed inset-0 z-[75] bg-[#F5F8F4]">
+      <AnimatePresence>
+        {phase === 'receipt' ? (
+          <motion.div
+            key={`receipt-${runKey}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="fixed inset-0 z-[75]"
+          >
+            <ThermalReceipt3D
+              data={data}
+              titleLabel="Printing Order Bill"
+              onClose={onClose}
+              sequenceMode
+              sequenceDurationSec={3.6}
+              onSequenceComplete={() => setPhase('fulfillment')}
+              onSkipSequence={handleSkipAll}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`fulfillment-${runKey}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-[76]"
+          >
+            <OrderFulfillmentSequence3D
+              data={data}
+              startAtEnd={skipToConfirmed}
+              onReplayFull={handleReplayFull}
+              onClose={onClose}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   BarChart3,
   Boxes,
   Briefcase,
+  CalendarCheck,
   ExternalLink,
   FileText,
   Globe,
@@ -17,6 +18,8 @@ import {
   Package,
   Settings,
   ShoppingBag,
+  Star,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -69,6 +72,19 @@ import { OrdersModule } from './OrdersModule';
 import { SiteVisitsModule } from './SiteVisitsModule';
 import { ContentModule } from './ContentModule';
 import { ReportsModule, SettingsModule } from './ReportsSettingsModule';
+import { ServiceBookingsModule } from './ServiceBookingsModule';
+import { WorkersModule } from './WorkersModule';
+import { ReviewsModule } from './ReviewsModule';
+import {
+  fetchAllServiceBookings,
+  fetchServiceReviews,
+  fetchWorkers,
+} from '../../lib/serviceBookingService';
+import {
+  ServiceBooking,
+  ServiceReview,
+  WorkerProfile,
+} from '../../types/serviceBooking';
 
 interface AdminShellProps {
   onBackToSite: () => void;
@@ -78,13 +94,16 @@ interface AdminShellProps {
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'orders', label: 'Customer Orders', icon: ShoppingBag },
+  { id: 'service_bookings', label: 'Service Bookings', icon: CalendarCheck },
+  { id: 'workers', label: 'Workers Team', icon: Users },
+  { id: 'orders', label: 'Plant Orders', icon: ShoppingBag },
   { id: 'plants', label: 'Plant Management', icon: Leaf },
   { id: 'products', label: 'Product Management', icon: Package },
   { id: 'services', label: 'Service Management', icon: Briefcase },
   { id: 'projects', label: 'Project Gallery', icon: ImageIcon },
   { id: 'enquiries', label: 'Customer Enquiries', icon: MessageSquare },
   { id: 'site_visits', label: 'Site Visits', icon: MapPin },
+  { id: 'reviews', label: 'Customer Reviews', icon: Star },
   { id: 'quotations', label: 'Quotations', icon: FileText },
   { id: 'inventory', label: 'Inventory', icon: Boxes },
   { id: 'content', label: 'Website Content', icon: Globe },
@@ -116,10 +135,13 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [content, setContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [serviceBookings, setServiceBookings] = useState<ServiceBooking[]>([]);
+  const [workers, setWorkers] = useState<WorkerProfile[]>([]);
+  const [serviceReviews, setServiceReviews] = useState<ServiceReview[]>([]);
 
   const loadAll = useCallback(async () => {
     try {
-      const [pl, pr, ord, svb, svs, sv, pj, enq, qt, pu, ac, tm, ad, sc] = await Promise.all([
+      const [pl, pr, ord, svb, svs, sv, pj, enq, qt, pu, ac, tm, ad, sc, sbk, wk, sr] = await Promise.all([
         fetchPlants(),
         fetchProducts(),
         fetchOrders().catch(() => [] as CustomerOrder[]),
@@ -134,6 +156,9 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
         fetchTestimonials(),
         fetchAdmins(),
         fetchSiteContent(),
+        fetchAllServiceBookings().catch(() => [] as ServiceBooking[]),
+        fetchWorkers().catch(() => [] as WorkerProfile[]),
+        fetchServiceReviews(true).catch(() => [] as ServiceReview[]),
       ]);
       setPlants(pl);
       setProducts(pr);
@@ -148,6 +173,9 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
       setActivities(ac);
       setTestimonials(tm);
       setAdmins(ad);
+      setServiceBookings(sbk);
+      setWorkers(wk);
+      setServiceReviews(sr);
       if (sc) setContent(sc);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to sync CRM data.', 'error');
@@ -345,14 +373,12 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
               ))}
             </div>
           ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={tab}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              >
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0.25 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.14, ease: 'easeOut' }}
+            >
               {tab === 'dashboard' && (
                 <DashboardOverview
                   plants={plants}
@@ -366,6 +392,28 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                   onNavigate={setTab}
                   onSeedPack={handleSeedPack}
                   seeding={seeding}
+                />
+              )}
+              {tab === 'service_bookings' && (
+                <ServiceBookingsModule
+                  bookings={serviceBookings}
+                  workers={workers}
+                  content={content}
+                  currencySymbol={content.currencySymbol || '₹'}
+                  onRefresh={handleRefresh}
+                />
+              )}
+              {tab === 'workers' && (
+                <WorkersModule
+                  workers={workers}
+                  currencySymbol={content.currencySymbol || '₹'}
+                  onRefresh={handleRefresh}
+                />
+              )}
+              {tab === 'reviews' && (
+                <ReviewsModule
+                  reviews={serviceReviews}
+                  onRefresh={handleRefresh}
                 />
               )}
               {tab === 'orders' && (
@@ -466,8 +514,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                   seeding={seeding}
                 />
               )}
-              </motion.div>
-            </AnimatePresence>
+            </motion.div>
           )}
         </main>
       </div>

@@ -765,7 +765,7 @@ export function PlantsStorePage({
         onGoPlants={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         onGoSiteVisit={() => {
           onBackHome();
-          setTimeout(() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' }), 150);
+          setTimeout(() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' }), 40);
         }}
         onOpenCart={openCart}
         onOpenAdmin={onOpenAdmin}

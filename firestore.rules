@@ -624,5 +624,268 @@ service cloud.firestore {
         ]);
       allow delete: if isValidId(visitId) && isAdmin();
     }
+
+    // ------------------------------------------------------------------
+    // Service Booking Platform Validation Blueprints
+    // ------------------------------------------------------------------
+
+    function isValidWorkerRole(r) {
+      return r in [
+        'Grass Cutting Worker',
+        'Garden Cleaning Worker',
+        'Garden Maintenance Pro',
+        'Plant Trimming Specialist',
+        'Lawn Maintenance Worker',
+        'Irrigation Technician',
+        'Pest Control Expert'
+      ];
+    }
+
+    function isValidWorkerProfile(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && isValidWorkerRole(d.role)
+        && (d.experienceYears is int || d.experienceYears is float) && d.experienceYears >= 0 && d.experienceYears <= 60
+        && (d.hourlyRate is int || d.hourlyRate is float) && d.hourlyRate >= 0 && d.hourlyRate <= 50000
+        && (d.halfDayRate is int || d.halfDayRate is float) && d.halfDayRate >= 0 && d.halfDayRate <= 100000
+        && (d.fullDayRate is int || d.fullDayRate is float) && d.fullDayRate >= 0 && d.fullDayRate <= 200000
+        && (d.rating is int || d.rating is float) && d.rating >= 0 && d.rating <= 5
+        && (d.completedJobs is int || d.completedJobs is float) && d.completedJobs >= 0 && d.completedJobs <= 100000
+        && d.available is bool
+        && isValidStringList(d.skills, 6, 60)
+        && isSafeUrl(d.avatarUrl)
+        && d.locationArea is string && d.locationArea.size() <= 160
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceBookingStatus(s) {
+      return s in [
+        'Booking Requested',
+        'Booking Confirmed',
+        'Worker Assigned',
+        'Worker on the Way',
+        'Work Started',
+        'Work in Progress',
+        'Work Completed',
+        'Payment Completed',
+        'Cancelled'
+      ];
+    }
+
+    function isValidServiceBooking(d) {
+      return d.bookingNumber is string && d.bookingNumber.size() >= 4 && d.bookingNumber.size() <= 40
+        && d.customerUid is string && isValidId(d.customerUid)
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && isValidPhone(d.customerPhone)
+        && (d.customerEmail == '' || isValidEmail(d.customerEmail))
+        && d.bookingType in ['service', 'worker']
+        && d.serviceId is string && d.serviceId.size() <= 128
+        && d.serviceTitle is string && d.serviceTitle.size() >= 2 && d.serviceTitle.size() <= 140
+        && isValidStringList(d.selectedSubServices, 8, 120)
+        && d.workerRole is string && d.workerRole.size() <= 80
+        && (d.workerCount is int || d.workerCount is float) && d.workerCount >= 1 && d.workerCount <= 20
+        && d.durationType in ['Hourly', 'Half-Day', 'Full-Day', 'Package']
+        && d.frequency in ['One-time', 'Weekly', 'Monthly']
+        && d.scheduledDate is string && d.scheduledDate.size() >= 4 && d.scheduledDate.size() <= 40
+        && d.scheduledTime is string && d.scheduledTime.size() >= 2 && d.scheduledTime.size() <= 60
+        && d.address is string && d.address.size() >= 5 && d.address.size() <= 400
+        && d.pincode is string && d.pincode.size() >= 4 && d.pincode.size() <= 12
+        && d.mapLocationLabel is string && d.mapLocationLabel.size() <= 300
+        && (d.distanceKm is int || d.distanceKm is float) && d.distanceKm >= 0 && d.distanceKm <= 5000
+        && d.isFreeSiteVisit is bool
+        && (d.siteVisitCharge is int || d.siteVisitCharge is float) && d.siteVisitCharge >= 0 && d.siteVisitCharge <= 1000000
+        && (d.estimatedAmount is int || d.estimatedAmount is float) && d.estimatedAmount >= 0 && d.estimatedAmount <= 50000000
+        && (d.finalAmount is int || d.finalAmount is float) && d.finalAmount >= 0 && d.finalAmount <= 50000000
+        && d.paymentStatus in ['Pending', 'Paid', 'Quote Required']
+        && d.paymentMethod is string && d.paymentMethod.size() <= 80
+        && d.requestQuotation is bool
+        && isValidImageList(d.photoUrls, 6)
+        && d.notes is string && d.notes.size() <= 1500
+        && isValidStringList(d.assignedWorkerIds, 6, 128)
+        && isValidStringList(d.assignedWorkerNames, 6, 120)
+        && isValidServiceBookingStatus(d.status)
+        && d.statusHistory is list && d.statusHistory.size() >= 1 && d.statusHistory.size() <= 14
+        && d.statusHistory[0] is map
+        && d.adminNotes is string && d.adminNotes.size() <= 1500
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceReview(d) {
+      return d.bookingId is string && isValidId(d.bookingId)
+        && d.bookingNumber is string && d.bookingNumber.size() >= 4 && d.bookingNumber.size() <= 40
+        && d.customerUid is string && isValidId(d.customerUid)
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && d.serviceTitle is string && d.serviceTitle.size() >= 2 && d.serviceTitle.size() <= 140
+        && (d.rating is int || d.rating is float) && d.rating >= 1 && d.rating <= 5
+        && d.comment is string && d.comment.size() >= 3 && d.comment.size() <= 1000
+        && d.approved is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidCustomerProfile(d) {
+      return d.uid is string && isValidId(d.uid)
+        && d.displayName is string && d.displayName.size() <= 120
+        && (d.email == '' || isValidEmail(d.email))
+        && (d.phone == '' || isValidPhone(d.phone))
+        && d.savedAddresses is list && d.savedAddresses.size() <= 6
+        && (d.savedAddresses.size() == 0 || d.savedAddresses[0] is map)
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAppNotification(d) {
+      return d.recipientUid is string && isValidId(d.recipientUid)
+        && d.bookingId is string && isValidId(d.bookingId)
+        && d.bookingNumber is string && d.bookingNumber.size() >= 1 && d.bookingNumber.size() <= 40
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 500
+        && d.read is bool
+        && d.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Service Booking Platform Collection Match Rules
+    // ------------------------------------------------------------------
+
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId);
+      allow list: if true;
+      allow create: if isValidId(workerId) && isAdmin() && isValidWorkerProfile(incoming())
+        && incoming().keys().hasAll([
+          'name', 'role', 'experienceYears', 'hourlyRate', 'halfDayRate', 'fullDayRate',
+          'rating', 'completedJobs', 'available', 'skills', 'avatarUrl', 'locationArea',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'name', 'role', 'experienceYears', 'hourlyRate', 'halfDayRate', 'fullDayRate',
+          'rating', 'completedJobs', 'available', 'skills', 'avatarUrl', 'locationArea',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(workerId) && isAdmin() && isValidWorkerProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'experienceYears', 'hourlyRate', 'halfDayRate', 'fullDayRate',
+          'rating', 'completedJobs', 'available', 'skills', 'avatarUrl', 'locationArea',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    match /service_bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+      allow create: if isValidId(bookingId) && isSignedIn() && isValidServiceBooking(incoming())
+        && incoming().keys().hasAll([
+          'bookingNumber', 'customerUid', 'customerName', 'customerPhone', 'customerEmail',
+          'bookingType', 'serviceId', 'serviceTitle', 'selectedSubServices', 'workerRole',
+          'workerCount', 'durationType', 'frequency', 'scheduledDate', 'scheduledTime',
+          'address', 'pincode', 'mapLocationLabel', 'distanceKm', 'isFreeSiteVisit',
+          'siteVisitCharge', 'estimatedAmount', 'finalAmount', 'paymentStatus',
+          'paymentMethod', 'requestQuotation', 'photoUrls', 'notes',
+          'assignedWorkerIds', 'assignedWorkerNames', 'status', 'statusHistory',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'bookingNumber', 'customerUid', 'customerName', 'customerPhone', 'customerEmail',
+          'bookingType', 'serviceId', 'serviceTitle', 'selectedSubServices', 'workerRole',
+          'workerCount', 'durationType', 'frequency', 'scheduledDate', 'scheduledTime',
+          'address', 'pincode', 'mapLocationLabel', 'distanceKm', 'isFreeSiteVisit',
+          'siteVisitCharge', 'estimatedAmount', 'finalAmount', 'paymentStatus',
+          'paymentMethod', 'requestQuotation', 'photoUrls', 'notes',
+          'assignedWorkerIds', 'assignedWorkerNames', 'status', 'statusHistory',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'Booking Requested'
+        && incoming().paymentStatus in ['Pending', 'Quote Required']
+        && incoming().assignedWorkerIds.size() == 0
+        && incoming().assignedWorkerNames.size() == 0
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookingId) && isValidServiceBooking(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().customerUid == existing().customerUid
+        && incoming().bookingNumber == existing().bookingNumber
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'statusHistory', 'assignedWorkerIds', 'assignedWorkerNames',
+              'finalAmount', 'paymentStatus', 'adminNotes', 'scheduledDate',
+              'scheduledTime', 'updatedAt'
+            ])
+          )
+          || (
+            isSignedIn()
+            && existing().customerUid == request.auth.uid
+            && existing().status in ['Booking Requested', 'Booking Confirmed']
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    match /service_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource.data.approved == true || isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid));
+      allow list: if resource.data.approved == true || isAdmin() || (isSignedIn() && resource.data.customerUid == request.auth.uid);
+      allow create: if isValidId(reviewId) && isSignedIn() && isValidServiceReview(incoming())
+        && incoming().keys().hasAll([
+          'bookingId', 'bookingNumber', 'customerUid', 'customerName',
+          'serviceTitle', 'rating', 'comment', 'approved', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'bookingId', 'bookingNumber', 'customerUid', 'customerName',
+          'serviceTitle', 'rating', 'comment', 'approved', 'createdAt'
+        ])
+        && incoming().customerUid == request.auth.uid
+        && incoming().approved == true
+        && exists(/databases/$(database)/documents/service_bookings/$(incoming().bookingId))
+        && get(/databases/$(database)/documents/service_bookings/$(incoming().bookingId)).data.customerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reviewId) && isAdmin() && isValidServiceReview(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().customerUid == existing().customerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['approved', 'comment', 'rating']);
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    match /customer_profiles/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSignedIn() && request.auth.uid == uid && isValidCustomerProfile(incoming())
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'phone', 'savedAddresses', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'savedAddresses', 'updatedAt'])
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isSignedIn() && request.auth.uid == uid && isValidCustomerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'savedAddresses', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidAppNotification(incoming())
+        && incoming().keys().hasAll(['recipientUid', 'bookingId', 'bookingNumber', 'title', 'message', 'read', 'createdAt'])
+        && incoming().keys().hasOnly(['recipientUid', 'bookingId', 'bookingNumber', 'title', 'message', 'read', 'createdAt'])
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().recipientUid == request.auth.uid);
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidAppNotification(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().bookingId == existing().bookingId
+        && (isAdmin() || existing().recipientUid == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid));
+    }
   }
 }

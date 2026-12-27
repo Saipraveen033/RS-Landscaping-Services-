@@ -15,9 +15,15 @@ export const STUDIO_IMAGES = {
   succulentsAloe: '/src/assets/images/prod_succulents_aloe_1798361848965.jpg',
   herbsTulasi: '/src/assets/images/prod_herbs_tulasi_1798361847185.jpg',
   palmsTopiary: '/src/assets/images/prod_palms_topiary_1798361848282.jpg',
+  gardenMaintenance: '/src/assets/images/service_garden_maintenance_1798394707441.jpg',
+  grassCutting: '/src/assets/images/service_grass_cutting_1798394707545.jpg',
+  pestControl: '/src/assets/images/service_pest_control_1798394711319.jpg',
 } as const;
 
 export const STUDIO_IMAGE_LIBRARY = [
+  { label: 'Garden Maintenance Pro', url: STUDIO_IMAGES.gardenMaintenance },
+  { label: 'Grass Cutting & Lawn Care', url: STUDIO_IMAGES.grassCutting },
+  { label: 'Eco Pest Control Care', url: STUDIO_IMAGES.pestControl },
   { label: 'Monstera & Foliage', url: STUDIO_IMAGES.monsteraFoliage },
   { label: 'Hibiscus & Ixora', url: STUDIO_IMAGES.floweringHibiscus },
   { label: 'Aglaonema & Anthurium', url: STUDIO_IMAGES.aglaonemaColor },
@@ -399,7 +405,7 @@ export const DEFAULT_SITE_VISIT_SETTINGS: SiteVisitSettings = {
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   businessName: 'RS Landscaping Services',
-  heroHeading: 'Living architecture shaped for quiet everyday sanctuaries.',
+  heroHeading: 'Bringing nature closer to your home.',
   heroSubheading:
     'Residential courtyards, vertical green walls, automated drip irrigation, and healthy nursery-grown plants installed and maintained by one dedicated team.',
   heroBannerUrl: STUDIO_IMAGES.heroVilla,

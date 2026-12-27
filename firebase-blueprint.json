@@ -458,6 +458,202 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WorkerProfile": {
+      "title": "WorkerProfile",
+      "description": "Public non-PII gardening worker profile managed by admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Grass Cutting Worker",
+            "Garden Cleaning Worker",
+            "Garden Maintenance Pro",
+            "Plant Trimming Specialist",
+            "Lawn Maintenance Worker",
+            "Irrigation Technician",
+            "Pest Control Expert"
+          ]
+        },
+        "experienceYears": { "type": "number" },
+        "hourlyRate": { "type": "number" },
+        "halfDayRate": { "type": "number" },
+        "fullDayRate": { "type": "number" },
+        "rating": { "type": "number" },
+        "completedJobs": { "type": "number" },
+        "available": { "type": "boolean" },
+        "skills": { "type": "array", "description": "Max 6 skills" },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "locationArea": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "experienceYears",
+        "hourlyRate",
+        "halfDayRate",
+        "fullDayRate",
+        "rating",
+        "completedJobs",
+        "available",
+        "skills",
+        "avatarUrl",
+        "locationArea",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceBooking": {
+      "title": "ServiceBooking",
+      "description": "Customer gardening service or worker booking with 8-stage status tracking (owner/admin protected).",
+      "type": "object",
+      "properties": {
+        "bookingNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "bookingType": { "type": "string", "enum": ["service", "worker"] },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "selectedSubServices": { "type": "array", "description": "Max 8 sub-services" },
+        "workerRole": { "type": "string", "maxLength": 80 },
+        "workerCount": { "type": "number" },
+        "durationType": { "type": "string", "enum": ["Hourly", "Half-Day", "Full-Day", "Package"] },
+        "frequency": { "type": "string", "enum": ["One-time", "Weekly", "Monthly"] },
+        "scheduledDate": { "type": "string", "maxLength": 40 },
+        "scheduledTime": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "pincode": { "type": "string", "minLength": 4, "maxLength": 12 },
+        "mapLocationLabel": { "type": "string", "maxLength": 300 },
+        "distanceKm": { "type": "number" },
+        "isFreeSiteVisit": { "type": "boolean" },
+        "siteVisitCharge": { "type": "number" },
+        "estimatedAmount": { "type": "number" },
+        "finalAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Paid", "Quote Required"] },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "requestQuotation": { "type": "boolean" },
+        "photoUrls": { "type": "array", "description": "Max 6 safe image URLs" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "assignedWorkerIds": { "type": "array", "description": "Max 6 assigned worker IDs" },
+        "assignedWorkerNames": { "type": "array", "description": "Max 6 assigned worker names" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Booking Requested",
+            "Booking Confirmed",
+            "Worker Assigned",
+            "Worker on the Way",
+            "Work Started",
+            "Work in Progress",
+            "Work Completed",
+            "Payment Completed",
+            "Cancelled"
+          ]
+        },
+        "statusHistory": { "type": "array", "description": "Max 14 timeline entries" },
+        "adminNotes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingNumber",
+        "customerUid",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "bookingType",
+        "serviceId",
+        "serviceTitle",
+        "selectedSubServices",
+        "workerRole",
+        "workerCount",
+        "durationType",
+        "frequency",
+        "scheduledDate",
+        "scheduledTime",
+        "address",
+        "pincode",
+        "mapLocationLabel",
+        "distanceKm",
+        "isFreeSiteVisit",
+        "siteVisitCharge",
+        "estimatedAmount",
+        "finalAmount",
+        "paymentStatus",
+        "paymentMethod",
+        "requestQuotation",
+        "photoUrls",
+        "notes",
+        "assignedWorkerIds",
+        "assignedWorkerNames",
+        "status",
+        "statusHistory",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceReview": {
+      "title": "ServiceReview",
+      "description": "Verified customer rating and review for a completed service booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceTitle": { "type": "string", "maxLength": 140 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingId",
+        "bookingNumber",
+        "customerUid",
+        "customerName",
+        "serviceTitle",
+        "rating",
+        "comment",
+        "approved",
+        "createdAt"
+      ]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Private customer profile containing contact details and saved addresses (PII protected).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "savedAddresses": { "type": "array", "description": "Max 6 saved addresses" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "phone", "savedAddresses", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Booking status notification delivered to a specific customer UID.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingNumber": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "bookingId", "bookingNumber", "title", "message", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -473,6 +669,11 @@
     "/testimonials/{testimonialId}": { "schema": { "$ref": "#/entities/Testimonial" }, "description": "Client testimonials." },
     "/activities/{activityId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Admin dashboard recent activities." },
     "/site_visit_settings/{docId}": { "schema": { "$ref": "#/entities/SiteVisitSettings" }, "description": "Public read / admin write site visit pricing policy." },
-    "/site_visits/{visitId}": { "schema": { "$ref": "#/entities/SiteVisitBooking" }, "description": "Customer site visit bookings (public create, admin read/update/delete)." }
+    "/site_visits/{visitId}": { "schema": { "$ref": "#/entities/SiteVisitBooking" }, "description": "Customer site visit bookings (public create, admin read/update/delete)." },
+    "/workers/{workerId}": { "schema": { "$ref": "#/entities/WorkerProfile" }, "description": "Public non-PII gardening workers managed by admin." },
+    "/service_bookings/{bookingId}": { "schema": { "$ref": "#/entities/ServiceBooking" }, "description": "Service and worker bookings (owner/admin access)." },
+    "/service_reviews/{reviewId}": { "schema": { "$ref": "#/entities/ServiceReview" }, "description": "Customer reviews for completed services." },
+    "/customer_profiles/{uid}": { "schema": { "$ref": "#/entities/CustomerProfile" }, "description": "Private customer profiles and saved addresses." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Customer booking status notifications." }
   }
 }

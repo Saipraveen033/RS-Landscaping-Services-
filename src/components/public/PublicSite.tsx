@@ -43,6 +43,8 @@ import { CheckoutModal } from '../shop/CheckoutModal';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { MobileBottomNav } from './MobileBottomNav';
 import { GlassTiltCard, ISOMETRIC_ASSETS } from '../ui/LiquidGlass';
+import { ServicesBookingShowcase } from './ServicesBookingShowcase';
+import { WorkerProfile, WorkerRole } from '../../types/serviceBooking';
 
 interface PublicSiteProps {
   content: SiteContent;
@@ -55,6 +57,11 @@ interface PublicSiteProps {
   loading: boolean;
   onOpenAdmin: () => void;
   onOpenStore: () => void;
+  onOpenServices: () => void;
+  onOpenAccount: () => void;
+  onBookService: (serviceId?: string) => void;
+  onBookWorker: (role?: WorkerRole) => void;
+  workers: WorkerProfile[];
   previewPlant?: Plant | null;
   onClearPreviewPlant?: () => void;
 }
@@ -70,6 +77,11 @@ export function PublicSite({
   loading,
   onOpenAdmin,
   onOpenStore,
+  onOpenServices,
+  onOpenAccount,
+  onBookService,
+  onBookWorker,
+  workers,
   previewPlant,
   onClearPreviewPlant,
 }: PublicSiteProps) {
@@ -267,24 +279,39 @@ export function PublicSite({
             />
           </a>
 
-          {/* Zone 2: 5 concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#45564C]">
-            <a href="#services" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
+          {/* Zone 2: concise single-line nav links */}
+          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-[#45564C]">
+            <button
+              type="button"
+              onClick={onOpenServices}
+              className="text-[#143A28] font-semibold hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
               Services
-            </a>
+            </button>
+            <button
+              type="button"
+              onClick={() => onBookWorker()}
+              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Book Workers
+            </button>
             <button
               type="button"
               onClick={onOpenStore}
               className="text-[#143A28] font-semibold hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              RS Landscaping Plants
+              Plants Store
             </button>
-            <a href="#projects" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Projects
-            </a>
             <a href="#site-visit" className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
               Site Visit
             </a>
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              My Bookings
+            </button>
             <button
               type="button"
               onClick={onOpenAdmin}
@@ -317,12 +344,13 @@ export function PublicSite({
                 </motion.span>
               )}
             </button>
-            <a
-              href="#contact"
-              className="liquid-btn hidden sm:inline-flex items-center px-4 py-2 rounded-xl bg-[#174D35] text-white text-sm font-medium hover:bg-[#1E6344] shadow-[0_8px_20px_-8px_rgba(23,77,53,0.55)] transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={() => onBookService()}
+              className="liquid-btn hidden sm:inline-flex items-center px-4 py-2 rounded-xl bg-[#174D35] text-white text-sm font-medium hover:bg-[#1E6344] shadow-[0_8px_20px_-8px_rgba(23,77,53,0.55)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Get Quote
-            </a>
+              Book Service
+            </button>
             <button
               type="button"
               aria-label="Toggle navigation menu"
@@ -344,7 +372,26 @@ export function PublicSite({
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="md:hidden border-t border-white/75 bg-white/88 backdrop-blur-xl px-6 py-4 space-y-3 text-sm font-medium shadow-lg"
             >
-              <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#14221A]">Services</a>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenServices();
+                }}
+                className="block w-full text-left py-1 text-[#174D35] font-semibold cursor-pointer"
+              >
+                Services (All Packages)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAccount();
+                }}
+                className="block w-full text-left py-1 text-[#14221A] cursor-pointer"
+              >
+                My Bookings
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -409,7 +456,10 @@ export function PublicSite({
                 Nursery & Landscape Studio · Hyderabad
               </p>
               <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.08] tracking-tight text-white">
-                {content.heroHeading}
+                {!content.heroHeading ||
+                content.heroHeading === 'Living architecture shaped for quiet everyday sanctuaries.'
+                  ? 'Bringing nature closer to your home.'
+                  : content.heroHeading}
               </h1>
               <p className="text-[15px] leading-relaxed text-white/90 max-w-[52ch]">
                 {content.heroSubheading}
@@ -571,8 +621,19 @@ export function PublicSite({
           </div>
         </section>
 
+        {/* On-Demand Services, Gardening Professionals & Booking Workflow */}
+        <ServicesBookingShowcase
+          services={enabledServices}
+          workers={workers}
+          currencySymbol={currency}
+          onBookService={(id) => onBookService(id)}
+          onBookWorker={(role) => onBookWorker(role)}
+          onOpenAccount={onOpenAccount}
+          onOpenServices={onOpenServices}
+        />
+
         {/* Services Section */}
-        <section id="services" className="bg-white border-y border-[#D8E2DB] py-16 md:py-20">
+        <section id="featured-services" className="bg-white border-y border-[#D8E2DB] py-16 md:py-20">
           <div className="max-w-7xl mx-auto px-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <div>
@@ -1423,6 +1484,7 @@ export function PublicSite({
         active="home"
         cartCount={itemCount}
         onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onGoServices={onOpenServices}
         onGoPlants={onOpenStore}
         onGoSiteVisit={() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' })}
         onOpenCart={openCart}

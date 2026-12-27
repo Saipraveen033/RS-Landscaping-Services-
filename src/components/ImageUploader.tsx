@@ -8,7 +8,7 @@ import { MediaImage } from './MediaImage';
 import { useToast } from './Toast';
 
 interface ImageUploaderProps {
-  folder: 'plants' | 'products' | 'services' | 'projects' | 'banners';
+  folder: 'plants' | 'products' | 'services' | 'projects' | 'banners' | 'booking_photos';
   images: string[];
   onChange: (next: string[]) => void;
   maxImages?: number;
