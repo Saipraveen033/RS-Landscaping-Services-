@@ -42,6 +42,7 @@ import {
   submitServiceReview,
 } from '../../lib/serviceBookingService';
 import { submitPublicEnquiry } from '../../lib/dataService';
+import { getAuthErrorMessage } from '../../lib/firebase';
 import { detectCurrentAddress } from '../../lib/locationDetect';
 import { downloadServiceBookingReceipt } from '../../lib/serviceInvoicePdf';
 import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
@@ -190,7 +191,7 @@ export function CustomerDashboard({
       await signInWithGoogle();
       notify('Welcome to RS Landscaping!', 'success');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Sign-in failed.', 'error');
+      notify(getAuthErrorMessage(err), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -208,13 +209,7 @@ export function CustomerDashboard({
         notify('Signed in successfully.', 'success');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      notify(
-        msg.includes('operation-not-allowed')
-          ? 'Please use Continue with Google to sign in quickly.'
-          : msg,
-        'error'
-      );
+      notify(getAuthErrorMessage(err), 'error');
     } finally {
       setAuthBusy(false);
     }

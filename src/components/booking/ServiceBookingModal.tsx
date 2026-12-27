@@ -33,6 +33,7 @@ import {
   estimateBookingPrice,
 } from '../../types/serviceBooking';
 import { createServiceBooking } from '../../lib/serviceBookingService';
+import { getAuthErrorMessage } from '../../lib/firebase';
 import { detectCurrentAddress } from '../../lib/locationDetect';
 import { cn, formatCurrency, todayIsoDate } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
@@ -246,7 +247,7 @@ export function ServiceBookingModal({
       await signInWithGoogle();
       notify('Signed in! Your booking details are ready.', 'success');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Sign-in cancelled.', 'error');
+      notify(getAuthErrorMessage(err), 'error');
     } finally {
       setSigningIn(false);
     }

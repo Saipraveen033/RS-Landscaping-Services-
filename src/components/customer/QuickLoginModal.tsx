@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Loader2, LogIn, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCustomerProfile } from '../../context/CustomerProfileContext';
+import { getAuthErrorMessage } from '../../lib/firebase';
 import { useToast } from '../Toast';
 
 interface QuickLoginModalProps {
@@ -32,7 +33,7 @@ export function QuickLoginModal({ onClose, onSuccess }: QuickLoginModalProps) {
       onSuccess?.();
       onClose();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Sign-in cancelled.', 'error');
+      notify(getAuthErrorMessage(err), 'error');
     } finally {
       setBusyGoogle(false);
     }

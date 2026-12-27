@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getAuthErrorMessage } from '../../lib/firebase';
 import { ADMIN_OWNER_EMAIL } from '../../types/crm';
 
 interface AdminLoginProps {
@@ -23,7 +24,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setError(getAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -42,16 +43,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
         await signInWithEmail(email, password);
       }
     } catch (err) {
-      const raw = err instanceof Error ? err.message : 'Authentication failed.';
-      if (raw.includes('operation-not-allowed') || raw.includes('configuration-not-found')) {
-        setError(
-          'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password). Use Google Sign-In above, or enable Email/Password in the console.'
-        );
-      } else if (raw.includes('invalid-credential') || raw.includes('wrong-password')) {
-        setError('Invalid email or password.');
-      } else {
-        setError(raw);
-      }
+      setError(getAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

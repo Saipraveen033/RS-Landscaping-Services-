@@ -79,3 +79,46 @@ export async function testConnection(): Promise<boolean> {
 }
 
 void testConnection();
+
+export function getAuthErrorMessage(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const raw = error instanceof Error ? error.message : String(error || '');
+  const key = code || raw;
+
+  if (key.includes('auth/unauthorized-domain')) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Sign-in domain "${host}" is not authorized in Firebase Authentication. Add "${host}" under Authentication → Settings → Authorized domains in the Firebase Console.`;
+  }
+  if (key.includes('auth/popup-blocked')) {
+    return 'Sign-in pop-up was blocked by your browser. Allow pop-ups for this site and try again.';
+  }
+  if (key.includes('auth/popup-closed-by-user') || key.includes('auth/cancelled-popup-request')) {
+    return 'Sign-in was cancelled before completing.';
+  }
+  if (key.includes('auth/operation-not-allowed') || key.includes('auth/configuration-not-found')) {
+    return 'This sign-in method is not enabled in Firebase Authentication. Please use Continue with Google or enable it in the Firebase Console.';
+  }
+  if (key.includes('auth/invalid-credential') || key.includes('auth/wrong-password') || key.includes('auth/user-not-found')) {
+    return 'Invalid email or password.';
+  }
+  if (key.includes('auth/email-already-in-use')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (key.includes('auth/weak-password')) {
+    return 'Please choose a stronger password (at least 6 characters).';
+  }
+  if (key.includes('auth/invalid-email')) {
+    return 'Please enter a valid email address.';
+  }
+  if (key.includes('auth/too-many-requests')) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  if (key.includes('auth/network-request-failed')) {
+    return 'Network error during sign-in. Check your internet connection and try again.';
+  }
+  return raw || 'Authentication failed. Please try again.';
+}
+
