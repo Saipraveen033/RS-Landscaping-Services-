@@ -51,7 +51,7 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'tween', duration: 0.24 }}
-            className="relative z-10 w-full max-w-md bg-white h-full flex flex-col shadow-xl safe-top safe-bottom"
+            className="relative z-10 w-full max-w-md bg-white h-[100dvh] flex flex-col shadow-xl safe-top safe-bottom"
             aria-label="Shopping cart"
           >
             {/* Header */}
@@ -109,7 +109,7 @@ export function CartDrawer({ currencySymbol }: CartDrawerProps) {
             )}
 
             {/* Cart Items */}
-            <div className="flex-1 overflow-y-auto divide-y divide-[#E7F0EA]">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-y-touch divide-y divide-[#E7F0EA]">
               {items.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center px-8 text-center space-y-4">
                   <div className="w-16 h-16 rounded-full bg-[#F2F7F3] flex items-center justify-center text-[#143A28]">

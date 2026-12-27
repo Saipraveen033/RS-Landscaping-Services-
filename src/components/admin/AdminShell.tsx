@@ -193,7 +193,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto scroll-y-touch py-4 px-3 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -250,8 +250,8 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div className="fixed inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative w-72 max-w-[85vw] bg-[#143A28] text-white flex flex-col h-full safe-top safe-bottom">
-            <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/10">
+          <aside className="relative w-72 max-w-[85vw] bg-[#143A28] text-white flex flex-col h-[100dvh] safe-top safe-bottom">
+            <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
               <div className="bg-white rounded-lg px-2.5 py-1 flex items-center">
                 <img
                   src="/assets/aistudio/Premium_RS_Landscaping_Logo_e2586ade.png"
@@ -263,7 +263,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-1">
+            <nav className="flex-1 min-h-0 overflow-y-auto scroll-y-touch py-3 px-3 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -336,7 +336,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto safe-bottom overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-8 max-w-[1400px] w-full mx-auto pb-12 safe-bottom overflow-x-clip">
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (

@@ -614,11 +614,11 @@ export function OrderFulfillmentSequence3D({
   const overallPct = Math.round(35 + progress * 65);
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#F1F4EA] flex flex-col overflow-hidden select-none">
+    <div className="fixed inset-0 z-[75] bg-[#F1F4EA] flex flex-col overflow-hidden safe-top safe-bottom">
       {/* 3D Packing / Loading / Departure Stage */}
       <div
         ref={mountRef}
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 w-full h-full pointer-events-none touch-pan-y"
         aria-label="3D plant packing, truck loading, and departure animation"
       />
 
@@ -699,7 +699,7 @@ export function OrderFulfillmentSequence3D({
 
       {/* FINAL ORDER CONFIRMATION CARD */}
       {showConfirmed && (
-        <div className="relative z-20 mt-auto w-full px-3 sm:px-6 pb-4 sm:pb-6 flex justify-center overflow-y-auto max-h-[86vh]">
+        <div className="relative z-20 mt-auto w-full px-3 sm:px-6 pb-6 flex justify-center overflow-y-auto scroll-y-touch max-h-[86dvh]">
           <motion.div
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

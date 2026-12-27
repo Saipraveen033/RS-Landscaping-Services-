@@ -241,7 +241,7 @@ export function PlantsModule({ plants, currencySymbol, onRefresh, onPreviewPlant
       {/* Plant Upload / Edit Drawer */}
       {editorOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex justify-end">
-          <div className="w-full max-w-2xl bg-white h-full overflow-y-auto p-6 sm:p-8 space-y-6">
+          <div className="w-full max-w-2xl bg-white h-[100dvh] overflow-y-auto scroll-y-touch safe-top safe-bottom p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between border-b border-[#D8E2DB] pb-4">
               <h3 className="font-display text-2xl text-[#142019]">
                 {editingId ? 'Update Plant' : 'Add New Plant'}

@@ -24,19 +24,48 @@
     scroll-behavior: smooth;
     color: #142019;
     background-color: #F8FAF8;
-    overflow-x: hidden;
+    width: 100%;
+    min-height: 100%;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    overflow-x: hidden;
-    min-height: 100dvh;
-    overscroll-behavior-y: contain;
+    width: 100%;
+    min-height: 100%;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  #root {
+    min-height: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  main {
+    min-height: 100%;
+    height: auto;
+    overflow: visible;
   }
 
   button, a, [role="button"] {
     touch-action: manipulation;
+  }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-top: 96px;
+    scroll-margin-bottom: 120px;
   }
 
   /* Prevent unwanted Safari auto-zoom on form field focus on phones */
@@ -74,6 +103,13 @@
 .scroll-x-touch {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+  touch-action: pan-x;
+}
+
+.scroll-y-touch {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -210,7 +210,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
   return (
     <AnimatePresence>
       {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -223,13 +223,13 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
             initial={{ opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            className="relative z-10 w-full max-w-4xl max-h-[92vh] bg-[#F8FAF8] rounded-2xl overflow-hidden flex flex-col shadow-2xl border border-[#D8E2DB]"
+            className="relative z-10 w-full max-w-4xl max-h-[92dvh] bg-[#F8FAF8] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl border border-[#D8E2DB] safe-bottom"
           >
             {/* Header */}
-            <div className="px-6 h-16 bg-white border-b border-[#D8E2DB] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 h-16 bg-white border-b border-[#D8E2DB] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <Truck className="w-5 h-5 text-[#143A28]" />
-                <h2 className="font-display text-xl text-[#142019]">
+                <h2 className="font-display text-lg sm:text-xl text-[#142019]">
                   Secure Checkout & Delivery
                 </h2>
               </div>
@@ -243,7 +243,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
               </button>
             </div>
 
-            <div className="overflow-y-auto flex-1 p-5 sm:p-6">
+            <div className="overflow-y-auto flex-1 min-h-0 scroll-y-touch p-5 sm:p-6 pb-10 sm:pb-6">
               <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   {/* Left: Order Type + Address + Payment */}
                   <div className="lg:col-span-7 space-y-5">

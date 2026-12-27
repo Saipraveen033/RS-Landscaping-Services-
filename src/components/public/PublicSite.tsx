@@ -236,7 +236,7 @@ export function PublicSite({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] text-[#142019] pb-20 md:pb-0">
+    <div className="min-h-screen bg-[#F8FAF8] text-[#142019] pb-24 md:pb-0">
       {/* Top Bar — Strict 3-Zone Contract */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#D8E2DB] safe-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
@@ -362,12 +362,12 @@ export function PublicSite({
             muted={videoMuted}
             playsInline
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center"
+            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
           />
           {/* Measured Contrast Scrim */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#0C2218]/90 via-[#0C2218]/58 to-[#0C2218]/20"
+            className="absolute inset-0 bg-gradient-to-r from-[#0C2218]/90 via-[#0C2218]/58 to-[#0C2218]/20 pointer-events-none"
           />
 
           <div className="relative w-full max-w-7xl mx-auto px-6 py-20 md:py-28">

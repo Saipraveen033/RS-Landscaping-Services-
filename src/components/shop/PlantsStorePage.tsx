@@ -292,7 +292,7 @@ export function PlantsStorePage({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-[#142019] pb-20 md:pb-0">
+    <div className="min-h-screen bg-[#FAF9F5] text-[#142019] pb-24 md:pb-0">
       {/* Top Announcement Strip (matching Ugaoo reference) */}
       <div className="bg-[#143A28] text-white text-[11px] sm:text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto whitespace-nowrap">

@@ -89,7 +89,7 @@ export function StoreItemDetail({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-white overflow-y-auto"
+      className="fixed inset-0 z-50 bg-white overflow-y-auto scroll-y-touch safe-bottom"
     >
       {/* Top Bar + Breadcrumb */}
       <div className="bg-[#F6F8F6] border-b border-[#D8E2DB] safe-top">

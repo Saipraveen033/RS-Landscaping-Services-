@@ -68,7 +68,7 @@ export function ProductDetailView({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-[#F8FAF8] overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#F8FAF8] overflow-y-auto scroll-y-touch"
     >
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-[#D8E2DB] safe-top">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">

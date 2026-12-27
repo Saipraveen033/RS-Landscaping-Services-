@@ -715,7 +715,7 @@ export function SiteVisitsModule({
       {selected && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div className="fixed inset-0 bg-black/40" onClick={() => setSelected(null)} />
-          <aside className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl border-l border-[#D8E2DB] flex flex-col">
+          <aside className="relative w-full max-w-lg bg-white h-[100dvh] overflow-y-auto scroll-y-touch safe-top safe-bottom shadow-2xl border-l border-[#D8E2DB] flex flex-col">
             <div className="sticky top-0 bg-white z-10 px-6 py-4 border-b border-[#D8E2DB] flex items-center justify-between gap-3">
               <div>
                 <p className="font-mono text-xs font-semibold text-[#1B4D36]">{selected.bookingNumber}</p>

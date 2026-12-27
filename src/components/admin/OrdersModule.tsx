@@ -292,7 +292,7 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
       {/* Order Detail & Actions Drawer */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/40 flex justify-end">
-          <div className="w-full max-w-xl bg-white h-full overflow-y-auto p-6 sm:p-8 space-y-6">
+          <div className="w-full max-w-xl bg-white h-[100dvh] overflow-y-auto scroll-y-touch safe-top safe-bottom p-6 sm:p-8 space-y-6">
             <div className="flex items-start justify-between gap-3 border-b border-[#D8E2DB] pb-4">
               <div>
                 <p className="text-xs font-mono text-[#1B4D36]">

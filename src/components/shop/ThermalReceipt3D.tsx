@@ -506,11 +506,11 @@ export function ThermalReceipt3D({
   }, [data, sequenceMode, sequenceDurationSec]);
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#EDF1EA] flex flex-col overflow-hidden select-none">
+    <div className="fixed inset-0 z-[75] bg-[#EDF1EA] flex flex-col overflow-hidden safe-top safe-bottom">
       {/* Full-viewport 3D Thermal Receipt Printer Canvas */}
       <div
         ref={mountRef}
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 w-full h-full pointer-events-none touch-pan-y"
         aria-label="3D thermal receipt printer printing order bill"
       />
 
@@ -602,7 +602,7 @@ export function ThermalReceipt3D({
           transition={{ duration: 0.35, ease: 'easeOut' }}
           className="relative z-20 mt-auto lg:mt-0 lg:fixed lg:right-6 lg:bottom-6 lg:top-20 w-full lg:w-[340px] flex flex-col justify-end pointer-events-none px-3 pb-3 lg:p-0"
         >
-          <div className="pointer-events-auto bg-[#FBFBF7]/95 border border-[#C7D9CA] rounded-2xl shadow-2xl p-4 sm:p-5 space-y-4 max-h-[55vh] lg:max-h-full overflow-y-auto">
+          <div className="pointer-events-auto bg-[#FBFBF7]/95 border border-[#C7D9CA] rounded-2xl shadow-2xl p-4 sm:p-5 space-y-4 max-h-[60dvh] lg:max-h-full overflow-y-auto scroll-y-touch">
             <div className="flex items-start gap-2.5">
               <div className="w-9 h-9 rounded-full bg-[#143A28] text-white flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
