@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Link as LinkIcon,
   Loader2,
   MapPin,
   MessageCircle,
@@ -34,7 +35,7 @@ import {
   updateTaskStatus,
   uploadWorkforcePhoto,
 } from '../../../lib/workforceService';
-import { buildWhatsAppUrl, cn } from '../../../lib/utils';
+import { buildWhatsAppUrl, cn, isSafeUrl, normalizeImageLink } from '../../../lib/utils';
 import type { ServiceBooking } from '../../../types/serviceBooking';
 
 // ---------------------------------------------------------------------------
@@ -63,18 +64,36 @@ export function WorkerFormModal({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [photoLink, setPhotoLink] = useState('');
 
   const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    setError('');
     setUploading(true);
     try {
       const url = await uploadWorkforcePhoto('workers', file, workerCode || 'worker');
       setPhotoUrl(url);
-    } catch {
-      setError('Could not upload photo to storage. Try a smaller image.');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not upload photo to storage. Try pasting an image link.'
+      );
     } finally {
       setUploading(false);
+      input.value = '';
+    }
+  };
+
+  const handlePhotoLink = (raw: string) => {
+    setPhotoLink(raw);
+    const normalized = normalizeImageLink(raw);
+    if (!normalized) return;
+    if (isSafeUrl(normalized) && normalized.length <= 600) {
+      setPhotoUrl(normalized);
+      setError('');
     }
   };
 
@@ -124,19 +143,43 @@ export function WorkerFormModal({
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>
           )}
 
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#EEF5EF] border border-[#DCE6DE] overflow-hidden flex items-center justify-center shrink-0">
-              {photoUrl ? (
-                <img src={photoUrl} alt={name} className="w-full h-full object-cover" />
-              ) : (
-                <Camera className="w-6 h-6 text-[#52665A]" />
-              )}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-[#EEF5EF] border border-[#DCE6DE] overflow-hidden flex items-center justify-center shrink-0">
+                {photoUrl ? (
+                  <img src={photoUrl} alt={name} className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="w-6 h-6 text-[#52665A]" />
+                )}
+              </div>
+              <div className="space-y-1">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#DCE6DE] bg-[#F7F9F5] text-xs font-semibold text-[#164B35] hover:bg-[#E7F2EA] cursor-pointer">
+                  {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  {uploading ? 'Compressing & Uploading...' : 'Upload Photo'}
+                  <input type="file" accept="image/*" onChange={(e) => void handlePhoto(e)} className="hidden" />
+                </label>
+                <p className="text-[10px] text-[#5A6B60]">
+                  Large photos are auto-compressed under 180 KB before upload.
+                </p>
+              </div>
             </div>
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#DCE6DE] bg-[#F7F9F5] text-xs font-semibold text-[#164B35] hover:bg-[#E7F2EA] cursor-pointer">
-              {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              {uploading ? 'Uploading...' : 'Upload Photo'}
-              <input type="file" accept="image/*" onChange={(e) => void handlePhoto(e)} className="hidden" />
-            </label>
+            <div className="relative">
+              <LinkIcon className="w-3.5 h-3.5 text-[#5A6B60] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="url"
+                value={photoLink}
+                onChange={(e) => handlePhotoLink(e.target.value)}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text').trim();
+                  if (pasted) {
+                    e.preventDefault();
+                    handlePhotoLink(pasted);
+                  }
+                }}
+                placeholder="Or paste photo link (Google Drive / Dropbox / https://...)"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE6DE] bg-[#F7F9F5] focus:border-[#164B35] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

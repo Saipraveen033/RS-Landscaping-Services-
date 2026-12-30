@@ -47,7 +47,6 @@ interface PlantsStorePageProps {
   plants: Plant[];
   products: Product[];
   onBackHome: () => void;
-  onOpenAdmin: () => void;
 }
 
 const QUICK_TILES = [
@@ -73,7 +72,6 @@ export function PlantsStorePage({
   plants,
   products,
   onBackHome,
-  onOpenAdmin,
 }: PlantsStorePageProps) {
   const { notify } = useToast();
   const { itemCount, openCart, openCheckout, addPlant, addProduct } = useCart();
@@ -403,14 +401,6 @@ export function PlantsStorePage({
                 </motion.span>
               )}
             </button>
-
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="hidden sm:inline-flex px-3 py-2 rounded-lg text-xs font-medium text-[#5A6B60] hover:text-[#143A28] cursor-pointer whitespace-nowrap"
-            >
-              Admin
-            </button>
           </div>
         </div>
       </header>
@@ -733,9 +723,6 @@ export function PlantsStorePage({
             <button type="button" onClick={onBackHome} className="hover:text-[#143A28] cursor-pointer">
               Main Website
             </button>
-            <button type="button" onClick={onOpenAdmin} className="font-medium text-[#143A28] hover:underline cursor-pointer">
-              Admin CRM
-            </button>
           </div>
         </div>
       </footer>
@@ -773,7 +760,6 @@ export function PlantsStorePage({
           setTimeout(() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' }), 40);
         }}
         onOpenCart={openCart}
-        onOpenAdmin={onOpenAdmin}
       />
     </div>
   );

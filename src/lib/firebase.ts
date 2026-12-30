@@ -126,3 +126,34 @@ export function getAuthErrorMessage(error: unknown): string {
   return raw || 'Authentication failed. Please try again.';
 }
 
+export function getStorageErrorMessage(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const raw = error instanceof Error ? error.message : String(error || '');
+  const key = code || raw;
+
+  if (key.includes('storage/unauthorized')) {
+    return 'You do not have permission to upload to Firebase Storage. Verify you are signed in and Storage rules are published.';
+  }
+  if (key.includes('storage/unauthenticated')) {
+    return 'Please sign in before uploading images.';
+  }
+  if (key.includes('storage/bucket-not-found') || key.includes('storage/project-not-found')) {
+    return 'Firebase Storage bucket is not initialized for this project. Enable Storage in the Firebase Console, or paste a direct image URL.';
+  }
+  if (key.includes('storage/quota-exceeded')) {
+    return 'Firebase Storage quota exceeded. Paste a hosted image URL instead.';
+  }
+  if (key.includes('storage/retry-limit-exceeded')) {
+    return 'Upload timed out due to network issues. Please try again or paste a direct image link.';
+  }
+  if (key.includes('storage/canceled')) {
+    return 'Upload was cancelled.';
+  }
+  if (key.includes('storage/unknown')) {
+    return 'Direct cloud file upload is unavailable because Firebase Storage is not enabled or its rules/CORS are not active yet. Paste a direct image link below (auto-uploads) or pick from the Studio Library.';
+  }
+  return raw || 'Could not upload file to cloud storage. Try pasting a direct image link.';
+}

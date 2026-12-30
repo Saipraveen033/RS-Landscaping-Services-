@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { jsPDF } from 'jspdf';
-import { auth, db, handleFirestoreError, OperationType, storage } from './firebase';
+import { auth, db, getStorageErrorMessage, handleFirestoreError, OperationType, storage } from './firebase';
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -71,7 +71,8 @@ export async function compressDataUrlToBlob(
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, maxWidth / Math.max(1, img.width));
+      const longest = Math.max(1, img.width, img.height);
+      const scale = Math.min(1, maxWidth / longest);
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
@@ -89,6 +90,94 @@ export async function compressDataUrlToBlob(
   });
 }
 
+async function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to decode image file.'));
+    img.src = src;
+  });
+}
+
+async function canvasToJpegBlob(
+  img: HTMLImageElement,
+  maxDimension: number,
+  quality: number
+): Promise<Blob> {
+  const longest = Math.max(1, img.width, img.height);
+  const scale = Math.min(1, maxDimension / longest);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas context unavailable');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Failed to encode photo'))),
+      'image/jpeg',
+      quality
+    );
+  });
+}
+
+/**
+ * Aggressively compresses any image (even large 10-25 MB phone photos) down
+ * under targetBytes using multi-pass dimension scaling and JPEG quality tuning.
+ */
+async function compressImageAdaptively(
+  dataUrlOrFile: string | File,
+  targetBytes = 320 * 1024,
+  initialMaxDim = 1024
+): Promise<{ blob: Blob; originalKb: number; compressedKb: number }> {
+  let objectUrl = '';
+  let originalBytes = 0;
+
+  try {
+    let src: string;
+    if (typeof dataUrlOrFile === 'string') {
+      src = dataUrlOrFile;
+      originalBytes = Math.round((dataUrlOrFile.length * 3) / 4);
+    } else {
+      originalBytes = dataUrlOrFile.size;
+      objectUrl = URL.createObjectURL(dataUrlOrFile);
+      src = objectUrl;
+    }
+
+    const img = await loadImageElement(src);
+    const passes: Array<[number, number]> = [
+      [initialMaxDim, 0.78],
+      [Math.min(initialMaxDim, 840), 0.68],
+      [Math.min(initialMaxDim, 720), 0.58],
+      [Math.min(initialMaxDim, 600), 0.48],
+      [Math.min(initialMaxDim, 480), 0.38],
+      [360, 0.32],
+    ];
+
+    let bestBlob: Blob | null = null;
+    for (const [maxDim, quality] of passes) {
+      const candidate = await canvasToJpegBlob(img, maxDim, quality);
+      if (!bestBlob || candidate.size < bestBlob.size) {
+        bestBlob = candidate;
+      }
+      if (candidate.size <= targetBytes) {
+        bestBlob = candidate;
+        break;
+      }
+    }
+
+    if (!bestBlob) throw new Error('Could not compress image.');
+
+    return {
+      blob: bestBlob,
+      originalKb: Math.max(1, Math.round(originalBytes / 1024)),
+      compressedKb: Math.max(1, Math.round(bestBlob.size / 1024)),
+    };
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function uploadWorkforcePhoto(
   folder: 'workers' | 'attendance' | 'tasks' | 'feedback',
   dataUrlOrFile: string | File,
@@ -96,20 +185,16 @@ export async function uploadWorkforcePhoto(
 ): Promise<string> {
   const safeName = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
   const storageRef = ref(storage, `workforce/${folder}/${safeName}`);
-  let blob: Blob;
-  if (typeof dataUrlOrFile === 'string') {
-    blob = await compressDataUrlToBlob(dataUrlOrFile, 960, 0.78);
-  } else {
-    const rawUrl = await new Promise<string>((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(String(fr.result));
-      fr.onerror = () => reject(new Error('Unable to read image file'));
-      fr.readAsDataURL(dataUrlOrFile);
-    });
-    blob = await compressDataUrlToBlob(rawUrl, 960, 0.78);
+  const targetBytes = folder === 'workers' ? 180 * 1024 : 380 * 1024;
+  const initialMaxDim = folder === 'workers' ? 720 : 1120;
+
+  const { blob } = await compressImageAdaptively(dataUrlOrFile, targetBytes, initialMaxDim);
+  try {
+    await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+    return await getDownloadURL(storageRef);
+  } catch (err) {
+    throw new Error(getStorageErrorMessage(err));
   }
-  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-  return getDownloadURL(storageRef);
 }
 
 // ---------------------------------------------------------------------------

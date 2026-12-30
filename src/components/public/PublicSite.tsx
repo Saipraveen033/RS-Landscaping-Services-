@@ -55,7 +55,6 @@ interface PublicSiteProps {
   projects: ProjectItem[];
   testimonials: Testimonial[];
   loading: boolean;
-  onOpenAdmin: () => void;
   onOpenStore: () => void;
   onOpenServices: () => void;
   onOpenAccount: () => void;
@@ -75,7 +74,6 @@ export function PublicSite({
   projects,
   testimonials,
   loading,
-  onOpenAdmin,
   onOpenStore,
   onOpenServices,
   onOpenAccount,
@@ -312,13 +310,6 @@ export function PublicSite({
             >
               My Bookings
             </button>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="hover:text-[#143A28] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Admin
-            </button>
           </nav>
 
           {/* Zone 3: Install App + Cart Button + Primary CTA */}
@@ -410,16 +401,6 @@ export function PublicSite({
               <div className="pt-2 border-t border-[#DDF2E2]">
                 <PWAInstallButton className="w-full" label="Install RS Landscaping App" />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenAdmin();
-                }}
-                className="block w-full text-left py-2 text-[#174D35] font-semibold cursor-pointer"
-              >
-                Open Admin CRM
-              </button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1436,13 +1417,6 @@ export function PublicSite({
                 YouTube
               </a>
             )}
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="font-medium text-[#143A28] hover:underline cursor-pointer"
-            >
-              Admin CRM Login
-            </button>
           </div>
         </div>
       </footer>
@@ -1491,7 +1465,6 @@ export function PublicSite({
         onGoPlants={onOpenStore}
         onGoSiteVisit={() => document.getElementById('site-visit')?.scrollIntoView({ behavior: 'smooth' })}
         onOpenCart={openCart}
-        onOpenAdmin={onOpenAdmin}
       />
     </div>
   );

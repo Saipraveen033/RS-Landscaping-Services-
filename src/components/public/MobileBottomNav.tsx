@@ -17,7 +17,6 @@ interface MobileBottomNavProps {
   onGoPlants: () => void;
   onGoSiteVisit: () => void;
   onOpenCart: () => void;
-  onOpenAdmin: () => void;
 }
 
 interface DockItemProps {

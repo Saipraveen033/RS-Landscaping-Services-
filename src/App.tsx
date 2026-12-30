@@ -14,6 +14,7 @@ import {
   fetchSiteContent,
   fetchSiteVisitSettings,
   fetchTestimonials,
+  subscribePublicCatalog,
 } from './lib/dataService';
 import {
   DEFAULT_SITE_CONTENT,
@@ -58,7 +59,8 @@ function AppContent() {
   const { authReady, isAdmin } = useAuth();
   const [route, setRoute] = useState<'public' | 'store' | 'services' | 'admin' | 'account' | 'worker' | 'feedback'>(() => {
     const h = window.location.hash;
-    if (h === '#admin') return 'admin';
+    const p = window.location.pathname;
+    if (h === '#admin' || p === '/admin') return 'admin';
     if (h === '#worker') return 'worker';
     if (h.startsWith('#feedback/')) return 'feedback';
     if (h === '#store') return 'store';
@@ -135,9 +137,75 @@ function AppContent() {
     }
   }, []);
 
+  const isPublicRoute =
+    route === 'public' || route === 'store' || route === 'services' || route === 'account';
+
+  // Live Firestore sync so changes from the Admin CRM Portal on another phone update customer phones instantly.
   useEffect(() => {
-    void loadPublic(true);
-  }, [loadPublic]);
+    if (!isPublicRoute) return;
+
+    let liveContent = false;
+    let livePlants = false;
+    let liveProducts = false;
+    let liveServices = false;
+    let liveProjects = false;
+
+    const updateLiveFlag = () => {
+      if (liveContent || livePlants || liveProducts || liveServices || liveProjects) {
+        setHasLiveCatalog(true);
+      }
+    };
+
+    const unsubscribe = subscribePublicCatalog({
+      onSiteContent: (sc) => {
+        if (sc) {
+          liveContent = true;
+          setContent(sc);
+          setSiteVisitSettings((prev) =>
+            prev.baseLocationAddress ? prev : { ...prev, baseLocationAddress: sc.businessAddress || '' }
+          );
+        }
+        updateLiveFlag();
+      },
+      onSiteVisitSettings: (svs) => {
+        if (svs) setSiteVisitSettings(svs);
+      },
+      onPlants: (pl) => {
+        livePlants = pl.length > 0;
+        setPlants(pl);
+        updateLiveFlag();
+      },
+      onProducts: (pr) => {
+        liveProducts = pr.length > 0;
+        setProducts(pr);
+        updateLiveFlag();
+      },
+      onServices: (sv) => {
+        liveServices = sv.length > 0;
+        setServices(sv);
+        updateLiveFlag();
+      },
+      onProjects: (pj) => {
+        liveProjects = pj.length > 0;
+        setProjects(pj);
+        updateLiveFlag();
+      },
+      onTestimonials: (tm) => {
+        setTestimonials(tm);
+      },
+      onFirstSync: () => {
+        setLoadingPublic(false);
+      },
+    });
+
+    void fetchWorkers()
+      .then((wk) => setWorkers(wk))
+      .catch(() => {});
+
+    return () => {
+      unsubscribe();
+    };
+  }, [isPublicRoute]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -162,12 +230,6 @@ function AppContent() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const navigateAdmin = () => {
-    window.location.hash = 'admin';
-    setRoute('admin');
-    window.scrollTo(0, 0);
-  };
-
   const navigateStore = () => {
     window.location.hash = 'store';
     setRoute('store');
@@ -187,10 +249,12 @@ function AppContent() {
   };
 
   const navigatePublic = () => {
+    if (window.location.pathname === '/admin') {
+      window.history.replaceState(null, '', '/');
+    }
     window.location.hash = '';
     setRoute('public');
     window.scrollTo(0, 0);
-    void loadPublic();
   };
 
   const openBookService = (serviceId?: string) => {
@@ -288,7 +352,6 @@ function AppContent() {
             plants={shownPlants}
             products={shownProducts}
             onBackHome={navigatePublic}
-            onOpenAdmin={navigateAdmin}
           />
         </motion.div>
       ) : route === 'services' ? (
@@ -305,7 +368,6 @@ function AppContent() {
             onBackHome={navigatePublic}
             onOpenStore={navigateStore}
             onOpenAccount={navigateAccount}
-            onOpenAdmin={navigateAdmin}
             onBookService={openBookService}
             onBookWorker={openBookWorker}
           />
@@ -340,7 +402,6 @@ function AppContent() {
             projects={shownProjects}
             testimonials={shownTestimonials}
             loading={loadingPublic}
-            onOpenAdmin={navigateAdmin}
             onOpenStore={navigateStore}
             onOpenServices={navigateServices}
             onOpenAccount={navigateAccount}

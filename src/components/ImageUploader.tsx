@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { ImagePlus, Link as LinkIcon, Loader2, Trash2, UploadCloud } from 'lucide-react';
-import { storage } from '../lib/firebase';
+import { auth, getStorageErrorMessage, storage } from '../lib/firebase';
 import { STUDIO_IMAGE_LIBRARY } from '../types/crm';
 import { cn, compressImageFile, isSafeUrl, normalizeImageLink } from '../lib/utils';
 import { MediaImage } from './MediaImage';
@@ -33,6 +33,7 @@ export function ImageUploader({
   const [linking, setLinking] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [showLibrary, setShowLibrary] = useState(false);
+  const [storageNotice, setStorageNotice] = useState('');
 
   const commitUrl = useCallback(
     async (raw: string, silentInvalid = false) => {
@@ -89,6 +90,7 @@ export function ImageUploader({
           onChange([...latest, normalized].slice(0, maxImages));
         }
         setUrlInput('');
+        setStorageNotice('');
         notify(
           loaded
             ? 'Image automatically uploaded from link!'
@@ -126,8 +128,17 @@ export function ImageUploader({
       return;
     }
 
+    if (!auth.currentUser) {
+      const msg = 'Please sign in before uploading image files, or paste a direct image link below.';
+      setStorageNotice(msg);
+      notify(msg, 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     const files = Array.from(fileList).slice(0, remaining);
     setUploading(true);
+    setStorageNotice('');
     const uploadedUrls: string[] = [];
 
     try {
@@ -143,11 +154,22 @@ export function ImageUploader({
             'success'
           );
         } catch (storageErr) {
-          console.error('Storage upload error:', storageErr);
-          notify(
-            'Cloud storage rules are not active for direct upload yet. Paste a hosted image URL or select from the Studio Library below.',
-            'error'
-          );
+          const friendly = getStorageErrorMessage(storageErr);
+          const code =
+            typeof storageErr === 'object' && storageErr !== null && 'code' in storageErr
+              ? String((storageErr as { code?: unknown }).code || '')
+              : '';
+          console.warn('Direct Firebase Storage upload unavailable:', code || storageErr);
+          setStorageNotice(friendly);
+          notify(friendly, 'error');
+          if (
+            code.includes('storage/unknown') ||
+            code.includes('storage/bucket-not-found') ||
+            code.includes('storage/unauthorized') ||
+            code.includes('storage/unauthenticated')
+          ) {
+            break;
+          }
         } finally {
           URL.revokeObjectURL(compressed.previewUrl);
         }
@@ -238,6 +260,19 @@ export function ImageUploader({
           </p>
         </div>
       </div>
+
+      {storageNotice && (
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span>{storageNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStorageNotice('')}
+            className="shrink-0 font-semibold text-amber-800 hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Paste external image URL (auto-uploads on paste) */}
       <div className="space-y-1">

@@ -333,7 +333,7 @@ function SiteVisitInner({ content, settings, services, hasApiKey }: SiteVisitInn
         return;
       }
       if (!baseAddress && !basePoint) {
-        setCalcError('Business base location is not configured in CRM yet.');
+        setCalcError('Dispatch base location is not configured yet.');
         return;
       }
       if (!destPoint && destLabel.trim().length < 5) {
@@ -572,7 +572,7 @@ function SiteVisitInner({ content, settings, services, hasApiKey }: SiteVisitInn
                   ? settings.chargeMode === 'per_km'
                     ? `${formatCurrency(settings.chargeRate, currency)} / km`
                     : `${formatCurrency(settings.chargeRate, currency)} flat`
-                  : 'Admin rate'}
+                  : 'Custom rate'}
               </p>
             </div>
           </div>
@@ -1025,7 +1025,7 @@ function SiteVisitInner({ content, settings, services, hasApiKey }: SiteVisitInn
                 <p className="font-semibold text-[#142019]">Base Dispatch Location</p>
                 <p className="text-[#45564C] leading-relaxed flex items-start gap-2">
                   <MapPin className="w-3.5 h-3.5 text-[#143A28] mt-0.5 shrink-0" />
-                  <span>{baseAddress || 'Configure base location in CRM Site Visits settings.'}</span>
+                  <span>{baseAddress || 'Dispatch location will be confirmed upon booking.'}</span>
                 </p>
                 <div className="pt-2 border-t border-[#E7F0EA] space-y-1.5 text-[#5A6B60]">
                   <p>• Green pin marks our nursery base location.</p>

@@ -29,7 +29,6 @@ interface ServicesPageProps {
   onBackHome: () => void;
   onOpenStore: () => void;
   onOpenAccount: () => void;
-  onOpenAdmin: () => void;
   onBookService: (serviceId?: string) => void;
   onBookWorker: (role?: WorkerRole) => void;
 }
@@ -57,7 +56,6 @@ export function ServicesPage({
   onBackHome,
   onOpenStore,
   onOpenAccount,
-  onOpenAdmin,
   onBookService,
   onBookWorker,
 }: ServicesPageProps) {
@@ -212,9 +210,6 @@ export function ServicesPage({
             </button>
             <button type="button" onClick={onOpenAccount} className="hover:text-[#174D35] cursor-pointer whitespace-nowrap">
               My Bookings
-            </button>
-            <button type="button" onClick={onOpenAdmin} className="hover:text-[#174D35] cursor-pointer whitespace-nowrap">
-              Admin
             </button>
           </nav>
 

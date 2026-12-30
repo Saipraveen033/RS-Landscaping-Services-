@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -411,6 +412,139 @@ export async function fetchSiteVisits(maxItems = 150): Promise<SiteVisitBooking[
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'site_visits');
   }
+}
+
+export interface PublicCatalogHandlers {
+  onSiteContent: (sc: SiteContent | null) => void;
+  onSiteVisitSettings: (svs: SiteVisitSettings | null) => void;
+  onPlants: (plants: Plant[]) => void;
+  onProducts: (products: Product[]) => void;
+  onServices: (services: ServiceItem[]) => void;
+  onProjects: (projects: ProjectItem[]) => void;
+  onTestimonials: (testimonials: Testimonial[]) => void;
+  onFirstSync?: () => void;
+}
+
+/**
+ * Subscribes to public storefront collections with bounded limits so changes
+ * saved in the Admin CRM Portal on another phone appear live on customer devices.
+ */
+export function subscribePublicCatalog(handlers: PublicCatalogHandlers): () => void {
+  let settledCount = 0;
+  let notifiedFirst = false;
+  const totalSources = 7;
+
+  const markSettled = () => {
+    settledCount += 1;
+    if (!notifiedFirst && settledCount >= totalSources) {
+      notifiedFirst = true;
+      handlers.onFirstSync?.();
+    }
+  };
+
+  const unsubs: Array<() => void> = [];
+
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'site_content', 'main'),
+      (snap) => {
+        handlers.onSiteContent(snap.exists() ? (snap.data() as SiteContent) : null);
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live site_content sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      doc(db, 'site_visit_settings', 'main'),
+      (snap) => {
+        handlers.onSiteVisitSettings(snap.exists() ? (snap.data() as SiteVisitSettings) : null);
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live site_visit_settings sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'plants'), orderBy('createdAt', 'desc'), limit(100)),
+      (snap) => {
+        handlers.onPlants(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Plant, 'id'>) })));
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live plants sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'products'), orderBy('createdAt', 'desc'), limit(200)),
+      (snap) => {
+        handlers.onProducts(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Product, 'id'>) })));
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live products sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'services'), orderBy('sortOrder', 'asc'), limit(50)),
+      (snap) => {
+        handlers.onServices(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ServiceItem, 'id'>) })));
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live services sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'projects'), where('published', '==', true), limit(60)),
+      (snap) => {
+        handlers.onProjects(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProjectItem, 'id'>) })));
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live projects sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'testimonials'), orderBy('createdAt', 'desc'), limit(20)),
+      (snap) => {
+        handlers.onTestimonials(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Testimonial, 'id'>) })));
+        markSettled();
+      },
+      (err) => {
+        console.warn('Live testimonials sync paused:', err);
+        markSettled();
+      }
+    )
+  );
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
 }
 
 // ---------- Mutations ----------

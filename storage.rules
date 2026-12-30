@@ -15,5 +15,13 @@ service firebase.storage {
         && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
+    match /workforce/{sub}/{allPaths=**} {
+      allow read: if sub in ['workers', 'attendance', 'tasks', 'feedback']
+        && request.auth != null;
+      allow write: if sub in ['workers', 'attendance', 'tasks', 'feedback']
+        && request.auth != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
   }
 }

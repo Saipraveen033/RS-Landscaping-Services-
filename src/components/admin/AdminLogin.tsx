@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowLeft, KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getAuthErrorMessage } from '../../lib/firebase';
-import { ADMIN_OWNER_EMAIL } from '../../types/crm';
 
 interface AdminLoginProps {
   onBackToSite: () => void;
@@ -74,7 +73,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
             {!user.emailVerified ? ' (email not yet verified)' : ''}. This account does not have CRM administrator access.
           </p>
           <p className="text-xs text-[#5A6B60]">
-            Primary owner account: <span className="font-mono">{ADMIN_OWNER_EMAIL}</span>. Owners can grant additional team members access in CRM Settings.
+            Please sign in with an authorized account to continue.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             <button

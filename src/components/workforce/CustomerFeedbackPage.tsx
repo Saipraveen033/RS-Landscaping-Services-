@@ -91,8 +91,8 @@ export function CustomerFeedbackPage({ token, onBackHome }: CustomerFeedbackPage
       const url = await uploadWorkforcePhoto('feedback', files[0], `${task.taskCode}_cust`);
       setPhotoUrl(url);
       notify('Garden photo attached.', 'success');
-    } catch {
-      notify('Could not upload photo right now.', 'error');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not upload photo right now.', 'error');
     } finally {
       setUploading(false);
     }
