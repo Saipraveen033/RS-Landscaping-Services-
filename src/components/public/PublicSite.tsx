@@ -789,7 +789,7 @@ export function PublicSite({
                   >
                     <div
                       onClick={() => setSelectedPlant(plant)}
-                      className="aspect-[4/3] overflow-hidden bg-[#EDF3EE] cursor-pointer"
+                      className="relative aspect-[4/3] overflow-hidden bg-[#EDF3EE] cursor-pointer"
                     >
                       <MediaImage
                         src={plant.images?.[0]}
@@ -797,6 +797,9 @@ export function PublicSite({
                         fallbackLabel={plant.name}
                         className="w-full h-full group-hover:scale-[1.03] transition-transform duration-300"
                       />
+                      <span className="absolute bottom-2.5 right-2.5 bg-white/95 text-[#143A28] border border-[#D8E2DB] text-[10px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
+                        3D View
+                      </span>
                     </div>
                     <div className="p-5 flex flex-col flex-1 justify-between gap-4">
                       <div onClick={() => setSelectedPlant(plant)} className="cursor-pointer">

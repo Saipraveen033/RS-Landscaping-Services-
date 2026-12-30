@@ -39,6 +39,8 @@ import { PlantsStorePage } from './components/shop/PlantsStorePage';
 import { CustomerDashboard } from './components/customer/CustomerDashboard';
 import { ServicesPage } from './components/services/ServicesPage';
 import { ServiceBookingModal } from './components/booking/ServiceBookingModal';
+import { WorkerPortal } from './components/worker/WorkerPortal';
+import { CustomerFeedbackPage } from './components/workforce/CustomerFeedbackPage';
 import { fetchWorkers } from './lib/serviceBookingService';
 import { WorkerProfile, WorkerRole } from './types/serviceBooking';
 import { PDF_CATALOGUE_PRODUCTS } from './data/pdfCatalogue';
@@ -54,12 +56,19 @@ const PREVIEW_TESTIMONIALS: Testimonial[] = INITIAL_STARTER_TESTIMONIALS.map((t,
 
 function AppContent() {
   const { authReady, isAdmin } = useAuth();
-  const [route, setRoute] = useState<'public' | 'store' | 'services' | 'admin' | 'account'>(() => {
-    if (window.location.hash === '#admin') return 'admin';
-    if (window.location.hash === '#store') return 'store';
-    if (window.location.hash === '#services') return 'services';
-    if (window.location.hash === '#account') return 'account';
+  const [route, setRoute] = useState<'public' | 'store' | 'services' | 'admin' | 'account' | 'worker' | 'feedback'>(() => {
+    const h = window.location.hash;
+    if (h === '#admin') return 'admin';
+    if (h === '#worker') return 'worker';
+    if (h.startsWith('#feedback/')) return 'feedback';
+    if (h === '#store') return 'store';
+    if (h === '#services') return 'services';
+    if (h === '#account') return 'account';
     return 'public';
+  });
+  const [feedbackToken, setFeedbackToken] = useState<string>(() => {
+    const h = window.location.hash;
+    return h.startsWith('#feedback/') ? decodeURIComponent(h.slice('#feedback/'.length)) : '';
   });
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [previewPlant, setPreviewPlant] = useState<Plant | null>(null);
@@ -138,10 +147,15 @@ function AppContent() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash === '#admin') setRoute('admin');
-      else if (window.location.hash === '#store') setRoute('store');
-      else if (window.location.hash === '#services') setRoute('services');
-      else if (window.location.hash === '#account') setRoute('account');
+      const h = window.location.hash;
+      if (h === '#admin') setRoute('admin');
+      else if (h === '#worker') setRoute('worker');
+      else if (h.startsWith('#feedback/')) {
+        setFeedbackToken(decodeURIComponent(h.slice('#feedback/'.length)));
+        setRoute('feedback');
+      } else if (h === '#store') setRoute('store');
+      else if (h === '#services') setRoute('services');
+      else if (h === '#account') setRoute('account');
       else setRoute('public');
     };
     window.addEventListener('hashchange', onHashChange);
@@ -243,6 +257,24 @@ function AppContent() {
               )}
             </>
           )}
+        </motion.div>
+      ) : route === 'worker' ? (
+        <motion.div
+          key="worker-portal"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <WorkerPortal onBackHome={navigatePublic} />
+        </motion.div>
+      ) : route === 'feedback' ? (
+        <motion.div
+          key="customer-feedback"
+          initial={{ opacity: 0.25 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+        >
+          <CustomerFeedbackPage token={feedbackToken} onBackHome={navigatePublic} />
         </motion.div>
       ) : route === 'store' ? (
         <motion.div

@@ -3,8 +3,10 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Droplets,
+  Image as ImageIcon,
   MessageCircle,
   Minus,
+  Move3d,
   Plus,
   Ruler,
   Share2,
@@ -20,6 +22,7 @@ import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
 import { shareContent } from '../../lib/shareUtils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
+import { PlantViewer3D } from '../plants3d/PlantViewer3D';
 
 interface PlantDetailViewProps {
   plant: Plant;
@@ -40,6 +43,8 @@ export function PlantDetailView({
   const { notify } = useToast();
   const images = plant.images?.length ? plant.images : [''];
   const [activeImg, setActiveImg] = useState(0);
+  const [viewMode, setViewMode] = useState<'photo' | '3d'>('photo');
+  const [fullscreen3D, setFullscreen3D] = useState(false);
   const [qty, setQty] = useState(1);
 
   const hasPrice = (plant.regularPrice || 0) > 0;
@@ -110,17 +115,68 @@ export function PlantDetailView({
       {/* Product Body */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-14 safe-bottom">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Gallery */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="aspect-[4/3] rounded-xl overflow-hidden bg-white border border-[#D8E2DB]">
-              <MediaImage
-                src={images[activeImg]}
-                alt={plant.name}
-                fallbackLabel={plant.name}
-                className="w-full h-full"
-              />
+          {/* Gallery & Interactive 3D View */}
+          <div className="lg:col-span-6 space-y-3">
+            <div className="inline-flex items-center p-1 rounded-lg bg-[#EAF1EC] border border-[#D4DFD7]">
+              <button
+                type="button"
+                onClick={() => setViewMode('photo')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                  viewMode === 'photo'
+                    ? 'bg-white text-[#143A28] shadow-sm'
+                    : 'text-[#52665A] hover:text-[#142019]'
+                )}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Photos
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                  viewMode === '3d'
+                    ? 'bg-[#143A28] text-white shadow-sm'
+                    : 'text-[#143A28] hover:bg-white/60'
+                )}
+              >
+                <Move3d className="w-3.5 h-3.5" />
+                3D View
+              </button>
             </div>
-            {images.length > 1 && (
+
+            {viewMode === '3d' && !fullscreen3D ? (
+              <div className="aspect-[4/3] min-h-[340px] w-full">
+                <PlantViewer3D
+                  plantName={plant.name}
+                  scientificName={plant.scientificName}
+                  category={plant.category}
+                  heightLabel={plant.size}
+                  onToggleFullscreen={() => setFullscreen3D(true)}
+                  compact
+                />
+              </div>
+            ) : (
+              <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-white border border-[#D8E2DB]">
+                <MediaImage
+                  src={images[activeImg]}
+                  alt={plant.name}
+                  fallbackLabel={plant.name}
+                  className="w-full h-full"
+                />
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#143A28] text-white text-xs font-semibold shadow-sm hover:bg-[#1B4D36] cursor-pointer"
+                >
+                  <Move3d className="w-3.5 h-3.5" />
+                  View in 3D
+                </button>
+              </div>
+            )}
+
+            {viewMode === 'photo' && images.length > 1 && (
               <div className="grid grid-cols-4 gap-3">
                 {images.map((url, idx) => (
                   <button
@@ -297,6 +353,17 @@ export function PlantDetailView({
           </div>
         </div>
       </div>
+
+      {fullscreen3D && (
+        <PlantViewer3D
+          plantName={plant.name}
+          scientificName={plant.scientificName}
+          category={plant.category}
+          heightLabel={plant.size}
+          isFullscreen
+          onCloseFullscreen={() => setFullscreen3D(false)}
+        />
+      )}
     </motion.div>
   );
 }

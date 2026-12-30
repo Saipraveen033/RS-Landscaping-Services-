@@ -48,7 +48,15 @@ service cloud.firestore {
           || url.matches('^https://.*')
           || url.matches('^http://.*')
           || url.matches('^/src/assets/.*')
+          || url.matches('^/assets/.*')
         );
+    }
+
+    function isLinkedWorker(workerId) {
+      return isSignedIn()
+        && isValidId(workerId)
+        && exists(/databases/$(database)/documents/workforce_workers/$(workerId))
+        && get(/databases/$(database)/documents/workforce_workers/$(workerId)).data.authUid == request.auth.uid;
     }
 
     function isValidEmail(email) {
@@ -886,6 +894,274 @@ service cloud.firestore {
         && (isAdmin() || existing().recipientUid == request.auth.uid)
         && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
       allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid));
+    }
+
+    // ------------------------------------------------------------------
+    // Workforce Management CRM Validation Blueprints & Rules
+    // ------------------------------------------------------------------
+
+    function isValidWorkforceWorker(d) {
+      return d.workerCode is string && d.workerCode.size() >= 2 && d.workerCode.size() <= 24
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && d.phone is string && d.phone.size() <= 24
+        && d.email is string && d.email.size() <= 160
+        && d.role is string && d.role.size() >= 2 && d.role.size() <= 120
+        && isSafeUrl(d.photoUrl)
+        && d.active is bool
+        && d.authUid is string && d.authUid.size() <= 128
+        && d.passcodeHash is string && d.passcodeHash.size() <= 200
+        && d.faceConsent is bool
+        && d.faceConsentAt is string && d.faceConsentAt.size() <= 60
+        && d.hasFaceProfile is bool
+        && (d.completedProjectsCount is int || d.completedProjectsCount is float)
+        && d.completedProjectsCount >= 0 && d.completedProjectsCount <= 1000000;
+    }
+
+    function isValidBiometricProfile(d) {
+      return d.workerId is string && isValidId(d.workerId)
+        && d.workerCode is string && d.workerCode.size() <= 24
+        && d.encryptedTemplate is string && d.encryptedTemplate.size() <= 8000
+        && d.iv is string && d.iv.size() <= 120
+        && d.descriptorDigest is string && d.descriptorDigest.size() <= 128
+        && d.matchVector is list && d.matchVector.size() <= 64
+        && d.consentGiven is bool && d.consentGiven == true
+        && d.consentTimestamp is string && d.consentTimestamp.size() <= 60
+        && d.enrolledByEmail is string && d.enrolledByEmail.size() <= 160
+        && d.active is bool;
+    }
+
+    function isValidAttendanceRecord(d) {
+      return d.workerId is string && isValidId(d.workerId)
+        && d.workerCode is string && d.workerCode.size() <= 24
+        && d.workerName is string && d.workerName.size() <= 120
+        && isSafeUrl(d.workerPhotoUrl)
+        && d.date is string && d.date.size() >= 8 && d.date.size() <= 20
+        && d.checkInTime is string && d.checkInTime.size() <= 60
+        && d.checkOutTime is string && d.checkOutTime.size() <= 60
+        && (d.checkInLat is int || d.checkInLat is float)
+        && (d.checkInLng is int || d.checkInLng is float)
+        && d.checkInAddress is string && d.checkInAddress.size() <= 260
+        && (d.checkOutLat is int || d.checkOutLat is float)
+        && (d.checkOutLng is int || d.checkOutLng is float)
+        && isSafeUrl(d.checkInPhotoUrl)
+        && isSafeUrl(d.checkOutPhotoUrl)
+        && d.verificationMethod in ['face_liveness', 'manual_admin', 'pin_fallback']
+        && (d.livenessScore is int || d.livenessScore is float) && d.livenessScore >= 0 && d.livenessScore <= 100
+        && d.status in ['Present', 'Late', 'Half Day', 'Absent']
+        && (d.workingHours is int || d.workingHours is float) && d.workingHours >= 0 && d.workingHours <= 24
+        && d.missingCheckOut is bool
+        && d.adminCorrectionReason is string && d.adminCorrectionReason.size() <= 300;
+    }
+
+    function isValidWorkforceTask(d) {
+      return d.taskCode is string && d.taskCode.size() >= 2 && d.taskCode.size() <= 30
+        && d.bookingId is string && d.bookingId.size() <= 128
+        && d.customerId is string && d.customerId.size() <= 128
+        && d.customerName is string && d.customerName.size() >= 1 && d.customerName.size() <= 120
+        && d.customerPhone is string && d.customerPhone.size() <= 24
+        && d.serviceCategory is string && d.serviceCategory.size() <= 100
+        && d.address is string && d.address.size() <= 400
+        && (d.mapLat is int || d.mapLat is float)
+        && (d.mapLng is int || d.mapLng is float)
+        && isSafeUrl(d.mapLink)
+        && d.scheduledDate is string && d.scheduledDate.size() <= 20
+        && d.scheduledTime is string && d.scheduledTime.size() <= 60
+        && isValidStringList(d.assignedWorkerIds, 12, 128)
+        && isValidStringList(d.assignedWorkerNames, 12, 140)
+        && d.description is string && d.description.size() <= 1500
+        && d.requirements is string && d.requirements.size() <= 1000
+        && (d.expectedHours is int || d.expectedHours is float) && d.expectedHours >= 0 && d.expectedHours <= 1000
+        && (d.servicePrice is int || d.servicePrice is float) && d.servicePrice >= 0 && d.servicePrice <= 10000000
+        && d.status in [
+          'Assigned', 'Accepted', 'On the Way', 'Arrived', 'Work Started',
+          'Work Completed', 'Waiting for Admin Approval', 'Approved', 'Delivered to Customer'
+        ]
+        && d.workSummary is string && d.workSummary.size() <= 1200
+        && d.adminRejectionNote is string && d.adminRejectionNote.size() <= 600
+        && d.feedbackToken is string && d.feedbackToken.size() >= 8 && d.feedbackToken.size() <= 128
+        && d.feedbackSubmitted is bool;
+    }
+
+    function isValidWorkPhoto(d) {
+      return d.taskId is string && isValidId(d.taskId)
+        && d.taskCode is string && d.taskCode.size() <= 30
+        && d.workerId is string && isValidId(d.workerId)
+        && d.workerName is string && d.workerName.size() <= 120
+        && d.phase in ['before', 'after', 'customer']
+        && isSafeUrl(d.photoUrl) && d.photoUrl.size() > 0
+        && d.caption is string && d.caption.size() <= 240
+        && d.capturedAt is string && d.capturedAt.size() <= 60;
+    }
+
+    function isValidCustomerFeedback(d) {
+      return d.taskId is string && isValidId(d.taskId)
+        && d.taskCode is string && d.taskCode.size() <= 30
+        && d.feedbackToken is string && d.feedbackToken.size() >= 8 && d.feedbackToken.size() <= 128
+        && d.customerName is string && d.customerName.size() <= 120
+        && d.serviceCategory is string && d.serviceCategory.size() <= 100
+        && isValidStringList(d.workerNames, 12, 140)
+        && (d.rating is int || d.rating is float) && d.rating >= 1 && d.rating <= 5
+        && d.comment is string && d.comment.size() >= 1 && d.comment.size() <= 1200
+        && isSafeUrl(d.photoUrl);
+    }
+
+    match /workforce_workers/{workerId} {
+      allow get: if isValidId(workerId) && (isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid);
+      allow create: if isValidId(workerId) && isAdmin() && isValidWorkforceWorker(incoming())
+        && incoming().keys().hasAll([
+          'workerCode', 'name', 'phone', 'email', 'role', 'photoUrl', 'active',
+          'authUid', 'passcodeHash', 'faceConsent', 'faceConsentAt',
+          'hasFaceProfile', 'completedProjectsCount', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'workerCode', 'name', 'phone', 'email', 'role', 'photoUrl', 'active',
+          'authUid', 'passcodeHash', 'faceConsent', 'faceConsentAt',
+          'hasFaceProfile', 'completedProjectsCount', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(workerId) && isAdmin() && isValidWorkforceWorker(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    match /worker_biometric_profiles/{workerId} {
+      allow get: if isValidId(workerId) && (isAdmin() || isLinkedWorker(workerId));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(workerId) && isAdmin() && isValidBiometricProfile(incoming())
+        && incoming().workerId == workerId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || isLinkedWorker(resource.data.workerId));
+      allow list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow create: if isValidId(recordId) && isValidAttendanceRecord(incoming())
+        && (isAdmin() || isLinkedWorker(incoming().workerId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) && isValidAttendanceRecord(incoming())
+        && (isAdmin() || isLinkedWorker(existing().workerId))
+        && incoming().workerId == existing().workerId
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /workforce_customers/{customerId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(customerId) && isAdmin()
+        && incoming().name is string && incoming().name.size() <= 120
+        && incoming().phone is string && incoming().phone.size() <= 24
+        && incoming().email is string && incoming().email.size() <= 160
+        && incoming().address is string && incoming().address.size() <= 400
+        && (incoming().mapLat is int || incoming().mapLat is float)
+        && (incoming().mapLng is int || incoming().mapLng is float)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(taskId) && isAdmin() && isValidWorkforceTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(taskId) && isValidWorkforceTask(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isSignedIn()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['feedbackSubmitted', 'updatedAt'])
+            && existing().feedbackSubmitted == false
+            && incoming().feedbackSubmitted == true
+          )
+        );
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    match /task_assignments/{assignmentId} {
+      allow get, list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow create: if isValidId(assignmentId) && isAdmin()
+        && incoming().taskId is string && isValidId(incoming().taskId)
+        && incoming().workerId is string && isValidId(incoming().workerId)
+        && incoming().workerCode is string && incoming().workerCode.size() <= 24
+        && incoming().workerName is string && incoming().workerName.size() <= 120
+        && incoming().active is bool
+        && incoming().assignedAt == request.time;
+      allow update: if isValidId(assignmentId) && isAdmin();
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+
+    match /task_status_history/{entryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(entryId) && isSignedIn()
+        && incoming().taskId is string && isValidId(incoming().taskId)
+        && incoming().taskCode is string && incoming().taskCode.size() <= 30
+        && incoming().status is string && incoming().status.size() <= 60
+        && incoming().note is string && incoming().note.size() <= 400
+        && incoming().updatedByUid is string && incoming().updatedByUid.size() <= 128
+        && incoming().updatedByName is string && incoming().updatedByName.size() <= 120
+        && incoming().role in ['admin', 'worker', 'system', 'customer']
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /work_photos/{photoId} {
+      allow get, list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow create: if isValidId(photoId) && isValidWorkPhoto(incoming())
+        && (isAdmin() || isLinkedWorker(incoming().workerId))
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    match /customer_feedback/{feedbackId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(feedbackId) && isSignedIn() && isValidCustomerFeedback(incoming())
+        && exists(/databases/$(database)/documents/tasks/$(incoming().taskId))
+        && get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.feedbackToken == incoming().feedbackToken
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    match /workforce_notifications/{notificationId} {
+      allow get, list: if isAdmin() || (resource.data.targetRole == 'worker' && isLinkedWorker(resource.data.targetWorkerId));
+      allow create: if isValidId(notificationId) && isSignedIn()
+        && incoming().targetRole in ['admin', 'worker']
+        && incoming().targetWorkerId is string && incoming().targetWorkerId.size() <= 128
+        && incoming().category in ['booking', 'attendance', 'task', 'photo_submission', 'approval', 'rejection', 'feedback']
+        && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 120
+        && incoming().message is string && incoming().message.size() >= 1 && incoming().message.size() <= 500
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().targetRole == 'admin');
+      allow update: if isValidId(notificationId)
+        && (isAdmin() || (resource.data.targetRole == 'worker' && isLinkedWorker(resource.data.targetWorkerId)))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin()
+        && incoming().action is string && incoming().action.size() <= 140
+        && incoming().module is string && incoming().module.size() <= 60
+        && incoming().actorUid is string && incoming().actorUid.size() <= 128
+        && incoming().actorEmail is string && incoming().actorEmail.size() <= 160
+        && incoming().targetId is string && incoming().targetId.size() <= 128
+        && incoming().details is string && incoming().details.size() <= 500
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

@@ -3,8 +3,10 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Building2,
+  Image as ImageIcon,
   MessageCircle,
   Minus,
+  Move3d,
   Plus,
   Share2,
   ShoppingCart,
@@ -16,6 +18,8 @@ import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
 import { shareContent } from '../../lib/shareUtils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
+import { PlantViewer3D } from '../plants3d/PlantViewer3D';
+import type { PotMaterialType } from '../plants3d/plantModels';
 
 interface StoreItemDetailProps {
   item: UnifiedStoreItem;
@@ -54,6 +58,8 @@ export function StoreItemDetail({
   }, [item.images]);
 
   const [activeImg, setActiveImg] = useState(0);
+  const [viewMode, setViewMode] = useState<'photo' | '3d'>('photo');
+  const [fullscreen3D, setFullscreen3D] = useState(false);
   const [size, setSize] = useState<(typeof PLANT_SIZES)[number]>('Small');
   const [potMaterial, setPotMaterial] = useState<(typeof POT_MATERIALS)[number]>('Ceramic');
   const [potColor, setPotColor] = useState<(typeof POT_COLORS)[number]>(POT_COLORS[0]);
@@ -127,17 +133,83 @@ export function StoreItemDetail({
       {/* Main 2-Column Detail Section */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Left: Gallery */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="aspect-square rounded-2xl overflow-hidden bg-[#F4F6F4] border border-[#E7F0EA]">
-              <MediaImage
-                src={images[activeImg] || images[0]}
-                alt={item.name}
-                fallbackLabel={item.name}
-                className="w-full h-full"
-              />
-            </div>
-            {images.length > 1 && (
+          {/* Left: Gallery & Interactive 3D Model */}
+          <div className="lg:col-span-6 space-y-3">
+            {isPlantLike && (
+              <div className="inline-flex items-center p-1 rounded-lg bg-[#EEF3EF] border border-[#D8E2DB]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('photo')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                    viewMode === 'photo'
+                      ? 'bg-white text-[#143A28] shadow-sm'
+                      : 'text-[#52665A] hover:text-[#142019]'
+                  )}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Photos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                    viewMode === '3d'
+                      ? 'bg-[#143A28] text-white shadow-sm'
+                      : 'text-[#143A28] hover:bg-white/60'
+                  )}
+                >
+                  <Move3d className="w-3.5 h-3.5" />
+                  3D View
+                </button>
+              </div>
+            )}
+
+            {isPlantLike && viewMode === '3d' && !fullscreen3D ? (
+              <div className="aspect-square min-h-[360px] w-full">
+                <PlantViewer3D
+                  plantName={item.name}
+                  scientificName={item.plant?.scientificName || item.subtitle}
+                  category={item.category}
+                  heightLabel={`${size} · ${potMaterial}`}
+                  potColorHex={potColor.hex}
+                  potMaterial={potMaterial as PotMaterialType}
+                  plantSize={size}
+                  onSizeChange={(s) => setSize(s)}
+                  onPotStyleChange={(hex, mat) => {
+                    const matched = POT_COLORS.find((c) => c.hex.toLowerCase() === hex.toLowerCase());
+                    if (matched) setPotColor(matched);
+                    if (mat === 'Ceramic' || mat === 'Terracotta' || mat === 'Fiber' || mat === 'Grow Bag') {
+                      setPotMaterial(mat);
+                    }
+                  }}
+                  onToggleFullscreen={() => setFullscreen3D(true)}
+                  compact
+                />
+              </div>
+            ) : (
+              <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#F4F6F4] border border-[#E7F0EA]">
+                <MediaImage
+                  src={images[activeImg] || images[0]}
+                  alt={item.name}
+                  fallbackLabel={item.name}
+                  className="w-full h-full"
+                />
+                {isPlantLike && (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('3d')}
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#143A28] text-white text-xs font-semibold shadow-sm hover:bg-[#1B4D36] cursor-pointer"
+                  >
+                    <Move3d className="w-3.5 h-3.5" />
+                    Inspect in 3D
+                  </button>
+                )}
+              </div>
+            )}
+
+            {viewMode === 'photo' && images.length > 1 && (
               <div className="grid grid-cols-4 gap-3">
                 {images.slice(0, 4).map((url, idx) => (
                   <button
@@ -466,6 +538,7 @@ export function StoreItemDetail({
                     type="button"
                     onClick={() => {
                       setActiveImg(0);
+                      setViewMode('photo');
                       setQty(1);
                       onSelectRelated(rel);
                     }}
@@ -504,6 +577,28 @@ export function StoreItemDetail({
           </div>
         )}
       </div>
+
+      {isPlantLike && fullscreen3D && (
+        <PlantViewer3D
+          plantName={item.name}
+          scientificName={item.plant?.scientificName || item.subtitle}
+          category={item.category}
+          heightLabel={`${size} · ${potMaterial}`}
+          potColorHex={potColor.hex}
+          potMaterial={potMaterial as PotMaterialType}
+          plantSize={size}
+          onSizeChange={(s) => setSize(s)}
+          onPotStyleChange={(hex, mat) => {
+            const matched = POT_COLORS.find((c) => c.hex.toLowerCase() === hex.toLowerCase());
+            if (matched) setPotColor(matched);
+            if (mat === 'Ceramic' || mat === 'Terracotta' || mat === 'Fiber' || mat === 'Grow Bag') {
+              setPotMaterial(mat);
+            }
+          }}
+          isFullscreen
+          onCloseFullscreen={() => setFullscreen3D(false)}
+        />
+      )}
     </motion.div>
   );
 }

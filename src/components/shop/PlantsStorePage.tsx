@@ -235,6 +235,11 @@ export function PlantsStorePage({
               Bestseller
             </span>
           )}
+          {(it.itemType === 'Plant' || it.category === 'Plants') && (
+            <span className="absolute bottom-2.5 left-2.5 bg-[#143A28] text-white text-[10px] font-semibold px-2 py-0.5 rounded-md">
+              3D
+            </span>
+          )}
         </div>
 
         <div className="p-4 flex flex-col flex-1 justify-between gap-3">

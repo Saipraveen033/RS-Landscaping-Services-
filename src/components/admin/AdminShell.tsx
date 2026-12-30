@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   Globe,
+  HardHat,
   Image as ImageIcon,
   LayoutDashboard,
   Leaf,
@@ -75,6 +76,7 @@ import { ReportsModule, SettingsModule } from './ReportsSettingsModule';
 import { ServiceBookingsModule } from './ServiceBookingsModule';
 import { WorkersModule } from './WorkersModule';
 import { ReviewsModule } from './ReviewsModule';
+import { WorkforceAdminModule } from './workforce/WorkforceAdminModule';
 import {
   fetchAllServiceBookings,
   fetchServiceReviews,
@@ -94,6 +96,7 @@ interface AdminShellProps {
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'workforce', label: 'Workforce CRM', icon: HardHat },
   { id: 'service_bookings', label: 'Service Bookings', icon: CalendarCheck },
   { id: 'workers', label: 'Workers Team', icon: Users },
   { id: 'orders', label: 'Plant Orders', icon: ShoppingBag },
@@ -263,6 +266,16 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
         </nav>
 
         <div className="p-3 border-t border-white/10 space-y-2">
+          <a
+            href="#worker"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold text-[#A5D66D] bg-white/5 hover:bg-white/15 border border-white/10 transition-colors"
+          >
+            <HardHat className="w-4 h-4 shrink-0" />
+            <span className="truncate">Open Worker Portal</span>
+            <ExternalLink className="w-3.5 h-3.5 ml-auto shrink-0" />
+          </a>
           <PWAInstallButton
             compact
             label="Install CRM App"
@@ -396,6 +409,13 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                   onNavigate={setTab}
                   onSeedPack={handleSeedPack}
                   seeding={seeding}
+                />
+              )}
+              {tab === 'workforce' && (
+                <WorkforceAdminModule
+                  bookings={serviceBookings}
+                  whatsappNumber={content.whatsappNumber}
+                  currencySymbol={content.currencySymbol || '₹'}
                 />
               )}
               {tab === 'service_bookings' && (

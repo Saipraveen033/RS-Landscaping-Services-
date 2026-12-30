@@ -654,6 +654,228 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["recipientUid", "bookingId", "bookingNumber", "title", "message", "read", "createdAt"]
+    },
+    "WorkforceWorker": {
+      "title": "WorkforceWorker",
+      "description": "Internal field worker profile for Workforce CRM (PII protected).",
+      "type": "object",
+      "properties": {
+        "workerCode": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "passcodeHash": { "type": "string", "maxLength": 200 },
+        "faceConsent": { "type": "boolean" },
+        "faceConsentAt": { "type": "string", "maxLength": 60 },
+        "hasFaceProfile": { "type": "boolean" },
+        "completedProjectsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerCode", "name", "phone", "email", "role", "photoUrl", "active", "authUid", "passcodeHash", "faceConsent", "faceConsentAt", "hasFaceProfile", "completedProjectsCount", "createdAt", "updatedAt"]
+    },
+    "WorkerBiometricProfile": {
+      "title": "WorkerBiometricProfile",
+      "description": "Encrypted AES-GCM biometric face template with explicit consent metadata.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerCode": { "type": "string", "maxLength": 24 },
+        "encryptedTemplate": { "type": "string", "maxLength": 8000 },
+        "iv": { "type": "string", "maxLength": 120 },
+        "descriptorDigest": { "type": "string", "maxLength": 128 },
+        "matchVector": { "type": "array", "description": "64-element normalized brightness/structure vector" },
+        "consentGiven": { "type": "boolean" },
+        "consentTimestamp": { "type": "string", "maxLength": 60 },
+        "enrolledByEmail": { "type": "string", "maxLength": 160 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerCode", "encryptedTemplate", "iv", "descriptorDigest", "matchVector", "consentGiven", "consentTimestamp", "enrolledByEmail", "active", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily worker check-in/check-out attendance log with verification method and GPS.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerCode": { "type": "string", "maxLength": 24 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "workerPhotoUrl": { "type": "string", "maxLength": 600 },
+        "date": { "type": "string", "maxLength": 20 },
+        "checkInTime": { "type": "string", "maxLength": 60 },
+        "checkOutTime": { "type": "string", "maxLength": 60 },
+        "checkInLat": { "type": "number" },
+        "checkInLng": { "type": "number" },
+        "checkInAddress": { "type": "string", "maxLength": 260 },
+        "checkOutLat": { "type": "number" },
+        "checkOutLng": { "type": "number" },
+        "checkInPhotoUrl": { "type": "string", "maxLength": 600 },
+        "checkOutPhotoUrl": { "type": "string", "maxLength": 600 },
+        "verificationMethod": { "type": "string", "enum": ["face_liveness", "manual_admin", "pin_fallback"] },
+        "livenessScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["Present", "Late", "Half Day", "Absent"] },
+        "workingHours": { "type": "number" },
+        "missingCheckOut": { "type": "boolean" },
+        "adminCorrectionReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerCode", "workerName", "date", "status", "verificationMethod", "workingHours", "updatedAt"]
+    },
+    "WorkforceCustomer": {
+      "title": "WorkforceCustomer",
+      "description": "Customer location record linked to landscaping tasks (admin only).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 400 },
+        "mapLat": { "type": "number" },
+        "mapLng": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "address", "createdAt", "updatedAt"]
+    },
+    "WorkforceTask": {
+      "title": "WorkforceTask",
+      "description": "Assigned landscaping job tracked across 9 lifecycle stages.",
+      "type": "object",
+      "properties": {
+        "taskCode": { "type": "string", "maxLength": 30 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "serviceCategory": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 400 },
+        "mapLat": { "type": "number" },
+        "mapLng": { "type": "number" },
+        "mapLink": { "type": "string", "maxLength": 600 },
+        "scheduledDate": { "type": "string", "maxLength": 20 },
+        "scheduledTime": { "type": "string", "maxLength": 60 },
+        "assignedWorkerIds": { "type": "array" },
+        "assignedWorkerNames": { "type": "array" },
+        "description": { "type": "string", "maxLength": 1500 },
+        "requirements": { "type": "string", "maxLength": 1000 },
+        "expectedHours": { "type": "number" },
+        "servicePrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["Assigned", "Accepted", "On the Way", "Arrived", "Work Started", "Work Completed", "Waiting for Admin Approval", "Approved", "Delivered to Customer"] },
+        "workSummary": { "type": "string", "maxLength": 1200 },
+        "adminRejectionNote": { "type": "string", "maxLength": 600 },
+        "feedbackToken": { "type": "string", "maxLength": 128 },
+        "feedbackSubmitted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskCode", "customerName", "customerPhone", "serviceCategory", "address", "scheduledDate", "assignedWorkerIds", "assignedWorkerNames", "status", "feedbackToken", "feedbackSubmitted", "createdAt", "updatedAt"]
+    },
+    "TaskAssignment": {
+      "title": "TaskAssignment",
+      "description": "Normalized join record mapping workers to landscaping tasks.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128 },
+        "taskCode": { "type": "string", "maxLength": 30 },
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerCode": { "type": "string", "maxLength": 24 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "assignedByEmail": { "type": "string", "maxLength": 160 },
+        "assignedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "workerId", "workerCode", "workerName", "active", "assignedAt"]
+    },
+    "TaskStatusHistory": {
+      "title": "TaskStatusHistory",
+      "description": "Immutable timeline log of status transitions per task.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128 },
+        "taskCode": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 400 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "worker", "system", "customer"] },
+        "gpsLat": { "type": "number" },
+        "gpsLng": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "taskCode", "status", "note", "updatedByUid", "updatedByName", "role", "createdAt"]
+    },
+    "WorkPhoto": {
+      "title": "WorkPhoto",
+      "description": "Before, after, and customer-attached task photos stored in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128 },
+        "taskCode": { "type": "string", "maxLength": 30 },
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "phase": { "type": "string", "enum": ["before", "after", "customer"] },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "caption": { "type": "string", "maxLength": 240 },
+        "capturedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "taskCode", "workerId", "workerName", "phase", "photoUrl", "capturedAt", "createdAt"]
+    },
+    "CustomerFeedback": {
+      "title": "CustomerFeedback",
+      "description": "Token-verified customer star rating and review tied to a completed task.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128 },
+        "taskCode": { "type": "string", "maxLength": 30 },
+        "feedbackToken": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "serviceCategory": { "type": "string", "maxLength": 100 },
+        "workerNames": { "type": "array" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1200 },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "taskCode", "feedbackToken", "customerName", "serviceCategory", "workerNames", "rating", "comment", "photoUrl", "createdAt"]
+    },
+    "WorkforceNotification": {
+      "title": "WorkforceNotification",
+      "description": "Real-time notifications targeted at admin CRM or a specific worker.",
+      "type": "object",
+      "properties": {
+        "targetRole": { "type": "string", "enum": ["admin", "worker"] },
+        "targetWorkerId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["booking", "attendance", "task", "photo_submission", "approval", "rejection", "feedback"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "channelReady": { "type": "string", "enum": ["in_app", "whatsapp_ready", "sms_ready"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetRole", "targetWorkerId", "category", "title", "message", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable Workforce CRM audit trail for compliance and overrides.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 140 },
+        "module": { "type": "string", "maxLength": 60 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "module", "actorUid", "actorEmail", "targetId", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -674,6 +896,17 @@
     "/service_bookings/{bookingId}": { "schema": { "$ref": "#/entities/ServiceBooking" }, "description": "Service and worker bookings (owner/admin access)." },
     "/service_reviews/{reviewId}": { "schema": { "$ref": "#/entities/ServiceReview" }, "description": "Customer reviews for completed services." },
     "/customer_profiles/{uid}": { "schema": { "$ref": "#/entities/CustomerProfile" }, "description": "Private customer profiles and saved addresses." },
-    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Customer booking status notifications." }
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Customer booking status notifications." },
+    "/workforce_workers/{workerId}": { "schema": { "$ref": "#/entities/WorkforceWorker" }, "description": "Field worker accounts for Workforce CRM." },
+    "/worker_biometric_profiles/{workerId}": { "schema": { "$ref": "#/entities/WorkerBiometricProfile" }, "description": "Encrypted biometric face templates." },
+    "/attendance/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Daily check-in/out logs." },
+    "/workforce_customers/{customerId}": { "schema": { "$ref": "#/entities/WorkforceCustomer" }, "description": "Task customer locations (admin only)." },
+    "/tasks/{taskId}": { "schema": { "$ref": "#/entities/WorkforceTask" }, "description": "Assigned landscaping tasks." },
+    "/task_assignments/{assignmentId}": { "schema": { "$ref": "#/entities/TaskAssignment" }, "description": "Normalized worker-task assignments." },
+    "/task_status_history/{entryId}": { "schema": { "$ref": "#/entities/TaskStatusHistory" }, "description": "Immutable task timeline logs." },
+    "/work_photos/{photoId}": { "schema": { "$ref": "#/entities/WorkPhoto" }, "description": "Before/after work proof photos." },
+    "/customer_feedback/{feedbackId}": { "schema": { "$ref": "#/entities/CustomerFeedback" }, "description": "Token-verified customer feedback." },
+    "/workforce_notifications/{notificationId}": { "schema": { "$ref": "#/entities/WorkforceNotification" }, "description": "Admin and worker alerts." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable Workforce CRM audit trail." }
   }
 }
