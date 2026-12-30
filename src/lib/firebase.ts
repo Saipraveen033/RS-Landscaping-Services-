@@ -113,8 +113,12 @@ export function getAuthErrorMessage(error: unknown): string {
   if (key.includes('auth/invalid-email')) {
     return 'Please enter a valid email address.';
   }
-  if (key.includes('auth/too-many-requests')) {
-    return 'Too many attempts. Please wait a moment and try again.';
+  if (
+    key.includes('auth/too-many-requests') ||
+    key.toLowerCase().includes('rate exceeded') ||
+    key.toLowerCase().includes('resource-exhausted')
+  ) {
+    return 'Too many requests right now. Please wait a moment and try again.';
   }
   if (key.includes('auth/network-request-failed')) {
     return 'Network error during sign-in. Check your internet connection and try again.';

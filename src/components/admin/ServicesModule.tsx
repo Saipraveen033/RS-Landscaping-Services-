@@ -1,8 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ServiceItem } from '../../types/crm';
-import { CORE_SERVICE_CATEGORIES, doesServiceMatchCategory } from '../../types/serviceBooking';
-import { deleteService, saveService, syncCoreServicesToCRM } from '../../lib/dataService';
+import { deleteService, saveService } from '../../lib/dataService';
 import { formatCurrency } from '../../lib/utils';
 import { ImageUploader } from '../ImageUploader';
 import { MediaImage } from '../MediaImage';
@@ -33,33 +32,6 @@ export function ServicesModule({ services, currencySymbol, onRefresh }: Services
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-
-  const missingCoreCategories = useMemo(() => {
-    return CORE_SERVICE_CATEGORIES.filter(
-      (cat) => !services.some((s) => doesServiceMatchCategory(s.title, cat.id))
-    );
-  }, [services]);
-
-  const handleSyncCoreServices = async () => {
-    setSyncing(true);
-    try {
-      const { added, updated } = await syncCoreServicesToCRM(services);
-      if (added === 0 && updated === 0) {
-        notify('All 5 website services are already synced in CRM.', 'info');
-      } else {
-        notify(
-          `Synced website services (+${added} added${updated > 0 ? `, ${updated} updated` : ''}).`,
-          'success'
-        );
-      }
-      await onRefresh();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to sync website services.', 'error');
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const openNew = () => {
     setEditingId(null);
@@ -70,15 +42,15 @@ export function ServicesModule({ services, currencySymbol, onRefresh }: Services
   const openEdit = (s: ServiceItem) => {
     setEditingId(s.id);
     setForm({
-      title: s.title || '',
-      description: s.description || '',
-      startingPrice: Number(s.startingPrice) || 0,
-      pricingUnit: s.pricingUnit || 'per project',
+      title: s.title,
+      description: s.description,
+      startingPrice: s.startingPrice,
+      pricingUnit: s.pricingUnit,
       packagesText: (s.packages || []).join('\n'),
-      imageUrl: s.imageUrl || '',
-      videoUrl: s.videoUrl || '',
-      enabled: s.enabled !== false,
-      featured: Boolean(s.featured),
+      imageUrl: s.imageUrl,
+      videoUrl: s.videoUrl,
+      enabled: s.enabled,
+      featured: s.featured,
       sortOrder: s.sortOrder || 1,
     });
     setEditorOpen(true);
@@ -148,52 +120,22 @@ export function ServicesModule({ services, currencySymbol, onRefresh }: Services
         <div>
           <h2 className="font-display text-2xl text-[#142019]">Service Management</h2>
           <p className="text-sm text-[#5A6B60]">
-            Manage Garden Maintenance, Grass Cutting, Green Walls, Drip Irrigation, Pest Control, and add new services anytime. Edits sync live to the website.
+            Manage Green Wall Installation, Drip Irrigation, Maintenance, Pest Control, and add new services anytime.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={syncing}
-            onClick={() => void handleSyncCoreServices()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#143A28]/25 bg-white text-[#143A28] text-sm font-medium hover:bg-[#EDF3EE] disabled:opacity-60 cursor-pointer whitespace-nowrap"
-          >
-            <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-            {syncing ? 'Syncing…' : 'Sync Website Services'}
-          </button>
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36] cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Add Service
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openNew}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36] cursor-pointer whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          Add Service
+        </button>
       </div>
 
-      {missingCoreCategories.length > 0 && (
-        <div className="rounded-xl border border-[#72B879]/50 bg-[#DDF2E2]/55 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs sm:text-sm text-[#174D35]">
-            <span className="font-semibold">
-              {missingCoreCategories.length} website service{missingCoreCategories.length > 1 ? 's' : ''} not yet in CRM:
-            </span>{' '}
-            {missingCoreCategories.map((c) => c.title).join(', ')}.
-          </div>
-          <button
-            type="button"
-            disabled={syncing}
-            onClick={() => void handleSyncCoreServices()}
-            className="px-3.5 py-2 rounded-lg bg-[#174D35] text-white text-xs font-semibold hover:bg-[#258653] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Import Missing Services
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {services.length === 0 ? (
-          <div className="md:col-span-2 xl:col-span-3 bg-white border border-[#D8E2DB] rounded-xl p-12 text-center text-sm text-[#5A6B60]">
+          <div className="md:col-span-2 bg-white border border-[#D8E2DB] rounded-xl p-12 text-center text-sm text-[#5A6B60]">
             No services saved yet. Add a service or load the starter catalog from Dashboard.
           </div>
         ) : (
@@ -237,13 +179,9 @@ export function ServicesModule({ services, currencySymbol, onRefresh }: Services
                     <button
                       type="button"
                       onClick={async () => {
-                        try {
-                          await deleteService(s.id, s.title);
-                          notify(`Deleted "${s.title}".`, 'success');
-                          await onRefresh();
-                        } catch (err) {
-                          notify(err instanceof Error ? err.message : 'Failed to delete service.', 'error');
-                        }
+                        await deleteService(s.id, s.title);
+                        notify(`Deleted "${s.title}".`, 'success');
+                        await onRefresh();
                       }}
                       className="p-1.5 rounded-md hover:bg-red-50 text-red-700 cursor-pointer"
                     >

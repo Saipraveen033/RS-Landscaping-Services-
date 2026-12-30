@@ -243,7 +243,7 @@ export async function createServiceBooking(
   input: z.input<typeof serviceBookingCreateSchema>
 ): Promise<{ id: string; bookingNumber: string }> {
   const valid = serviceBookingCreateSchema.parse(input);
-  const bookingNumber = `RS${String(Math.floor(10000 + Math.random() * 89999))}`;
+  const bookingNumber = `RS-SRV-${String(Math.floor(100000 + Math.random() * 900000))}`;
   const nowIso = new Date().toISOString();
   const paymentStatus: BookingPaymentStatus = valid.requestQuotation ? 'Quote Required' : 'Pending';
 

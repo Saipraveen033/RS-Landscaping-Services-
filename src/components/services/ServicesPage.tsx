@@ -2,14 +2,18 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarCheck,
   CheckCircle2,
+  Search,
+  ShieldCheck,
+  Sparkles,
   Star,
+  Users,
   X,
 } from 'lucide-react';
 import { ServiceItem, SiteContent } from '../../types/crm';
 import {
   CORE_SERVICE_CATEGORIES,
-  doesServiceMatchCategory,
   INITIAL_STARTER_WORKERS,
   WorkerProfile,
   WorkerRole,
@@ -59,6 +63,7 @@ export function ServicesPage({
 }: ServicesPageProps) {
   const currency = content.currencySymbol || '₹';
   const [activeCat, setActiveCat] = useState<string>('all');
+  const [search, setSearch] = useState('');
   const [sort, setSort] = useState<'popular' | 'price-asc' | 'price-desc'>('popular');
   const [detailItem, setDetailItem] = useState<CatalogServiceCard | null>(null);
 
@@ -71,43 +76,34 @@ export function ServicesPage({
   const catalogItems = useMemo<CatalogServiceCard[]>(() => {
     const items: CatalogServiceCard[] = [];
 
-    const matchedIds = new Set<string>();
-
     CORE_SERVICE_CATEGORIES.forEach((cat) => {
-      const liveMatch = services.find((s) => doesServiceMatchCategory(s.title, cat.id));
-      if (liveMatch) {
-        matchedIds.add(liveMatch.id);
-        if (liveMatch.enabled === false) return;
-      }
-
-      const pkgTitle = liveMatch?.title || cat.title;
-      const basePrice =
-        liveMatch && liveMatch.startingPrice > 0 ? liveMatch.startingPrice : cat.startingPrice;
+      const liveMatch = services.find(
+        (s) =>
+          s.enabled &&
+          (s.title.toLowerCase().includes(cat.shortTitle.toLowerCase()) ||
+            cat.title.toLowerCase().includes(s.title.toLowerCase()))
+      );
+      const basePrice = liveMatch && liveMatch.startingPrice > 0 ? liveMatch.startingPrice : cat.startingPrice;
       const baseUnit = liveMatch?.pricingUnit || cat.pricingUnit;
       const baseImg = liveMatch?.imageUrl || cat.imageUrl;
-      const baseDesc = liveMatch?.description || cat.description;
-      const subTasks =
-        liveMatch?.packages && liveMatch.packages.length > 0
-          ? liveMatch.packages
-          : cat.subServices;
 
       // Primary full-package card for the category
       items.push({
         id: `pkg-${cat.id}`,
         categoryId: cat.id,
         categoryLabel: cat.shortTitle,
-        title: `${pkgTitle} (Complete Package)`,
-        description: baseDesc,
+        title: `${cat.title} (Complete Package)`,
+        description: liveMatch?.description || cat.description,
         price: basePrice,
         unit: baseUnit,
         imageUrl: baseImg,
         rating: 4.9,
         tag: 'Complete Package',
-        includedTasks: subTasks,
+        includedTasks: cat.subServices,
       });
 
-      // Individual product-style cards for every sub-service / package
-      subTasks.forEach((sub, idx) => {
+      // Individual product-style cards for every sub-service
+      cat.subServices.forEach((sub, idx) => {
         const scaledPrice = Math.max(
           299,
           Math.round((basePrice * (0.45 + ((idx % 4) * 0.16))) / 50) * 50
@@ -133,28 +129,6 @@ export function ServicesPage({
       });
     });
 
-    // Include any additional custom services created inside the CRM Portal
-    services
-      .filter((s) => s.enabled !== false && !matchedIds.has(s.id))
-      .forEach((s) => {
-        items.push({
-          id: `crm-${s.id}`,
-          categoryId: 'custom',
-          categoryLabel: 'Landscaping',
-          title: s.title,
-          description:
-            s.description ||
-            'Custom landscaping service managed directly by RS Landscaping Services.',
-          price: Number(s.startingPrice) || 0,
-          unit: s.pricingUnit || 'per project',
-          imageUrl: s.imageUrl || CORE_SERVICE_CATEGORIES[0].imageUrl,
-          rating: 4.9,
-          tag: s.featured ? 'Featured' : 'Custom Service',
-          includedTasks:
-            s.packages && s.packages.length > 0 ? s.packages : ['Site inspection & quotation'],
-        });
-      });
-
     // Dedicated worker cards
     workerPool.forEach((w) => {
       items.push({
@@ -178,24 +152,26 @@ export function ServicesPage({
   }, [services, workerPool]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     let list = catalogItems.filter((item) => {
       if (activeCat !== 'all' && item.categoryId !== activeCat) return false;
-      return true;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.categoryLabel.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q)
+      );
     });
     if (sort === 'price-asc') list = [...list].sort((a, b) => a.price - b.price);
     else if (sort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price);
     return list;
-  }, [catalogItems, activeCat, sort]);
+  }, [catalogItems, activeCat, search, sort]);
 
-  const categoryTabs = useMemo(() => {
-    const hasCustom = catalogItems.some((item) => item.categoryId === 'custom');
-    return [
-      { id: 'all', label: 'All Services' },
-      ...CORE_SERVICE_CATEGORIES.map((c) => ({ id: c.id, label: c.shortTitle })),
-      ...(hasCustom ? [{ id: 'custom', label: 'More Services' }] : []),
-      { id: 'workers', label: 'Gardening Workers' },
-    ];
-  }, [catalogItems]);
+  const categoryTabs = [
+    { id: 'all', label: 'All Services' },
+    ...CORE_SERVICE_CATEGORIES.map((c) => ({ id: c.id, label: c.shortTitle })),
+    { id: 'workers', label: 'Gardening Workers' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F5F8F4] pb-20">
@@ -252,6 +228,51 @@ export function ServicesPage({
         </div>
       </header>
 
+      {/* Banner */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-6">
+        <div className="rounded-3xl bg-gradient-to-r from-[#174D35] via-[#1E6344] to-[#258653] text-white p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[#DDF2E2] text-[11px] font-semibold">
+              <Sparkles className="w-3.5 h-3.5" /> Product-Style Service Catalog
+            </span>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+              Explore Our Services
+            </h1>
+            <p className="text-sm text-[#DDF2E2] leading-relaxed">
+              Browse every gardening task, lawn service, irrigation setup, pest control plan, and worker specialty with upfront starting rates — pick what you need and book in seconds.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1 text-xs text-[#DDF2E2]">
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="w-4 h-4 text-[#72B879]" /> FREE site visit within 5 km
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CalendarCheck className="w-4 h-4 text-[#72B879]" /> One-time, Weekly (-10%) & Monthly (-15%)
+              </span>
+            </div>
+          </div>
+
+          <div className="w-full md:w-80 space-y-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#174D35] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search grass cutting, pruning, drip..."
+                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-[#142019] text-sm outline-none shadow-md"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => onBookWorker('Grass Cutting Worker')}
+              className="w-full py-2.5 rounded-xl bg-[#F5C52C] text-[#142019] text-xs font-bold hover:bg-[#E7B61E] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Users className="w-4 h-4" /> Hire Grass Cutting / Garden Workers
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Filter bar */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -290,17 +311,20 @@ export function ServicesPage({
         {/* Product-style Grid */}
         {filtered.length === 0 ? (
           <div className="glass-panel p-12 text-center space-y-2">
-            <p className="text-base font-bold text-[#174D35]">No services found in this category</p>
+            <p className="text-base font-bold text-[#174D35]">No services match "{search}"</p>
             <button
               type="button"
-              onClick={() => setActiveCat('all')}
+              onClick={() => {
+                setSearch('');
+                setActiveCat('all');
+              }}
               className="text-xs font-semibold text-[#258653] underline cursor-pointer"
             >
               Show all services
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filtered.map((item) => (
               <GlassTiltCard key={item.id} className="flex flex-col overflow-hidden p-0">
                 <div
@@ -312,42 +336,42 @@ export function ServicesPage({
                     alt={item.title}
                     className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                   />
-                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-[#174D35]/90 backdrop-blur-sm text-white text-[9px] sm:text-[10px] font-semibold">
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-lg bg-[#174D35]/90 backdrop-blur-sm text-white text-[10px] font-semibold">
                     {item.categoryLabel}
                   </span>
-                  <span className="absolute bottom-2 right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-white/90 text-[#174D35] text-[9px] sm:text-[10px] font-semibold max-w-[85%] truncate">
+                  <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-white/90 text-[#174D35] text-[10px] font-semibold">
                     {item.tag}
                   </span>
                 </div>
 
-                <div className="p-3 sm:p-4 flex-1 flex flex-col gap-1.5 sm:gap-2">
-                  <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-[#174D35] leading-snug line-clamp-2">
+                <div className="p-4 flex-1 flex flex-col gap-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#174D35] leading-snug line-clamp-2">
                       {item.title}
                     </h3>
-                    <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-amber-600 shrink-0">
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600 shrink-0">
                       <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                       {item.rating.toFixed(1)}
                     </span>
                   </div>
 
-                  <p className="text-[11px] sm:text-xs text-[#52665A] line-clamp-2 flex-1">{item.description}</p>
+                  <p className="text-xs text-[#52665A] line-clamp-2 flex-1">{item.description}</p>
 
-                  <div className="pt-1.5 sm:pt-2 border-t border-[#EDF3EE] flex items-center justify-between gap-1.5">
-                    <div className="tabular-nums min-w-0">
-                      <p className="text-[9px] sm:text-[10px] text-[#6B7F72]">Starting at</p>
-                      <p className="text-sm sm:text-base font-bold text-[#174D35] truncate">
+                  <div className="pt-2 border-t border-[#EDF3EE] flex items-center justify-between gap-2">
+                    <div className="tabular-nums">
+                      <p className="text-[10px] text-[#6B7F72]">Starting at</p>
+                      <p className="text-base font-bold text-[#174D35]">
                         {formatCurrency(item.price, currency)}
-                        <span className="text-[9px] sm:text-[10px] font-normal text-[#52665A]"> /{item.unit}</span>
+                        <span className="text-[10px] font-normal text-[#52665A]"> /{item.unit}</span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-1.5 sm:gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setDetailItem(item)}
-                      className="py-1.5 sm:py-2 rounded-xl border border-[#D8E2DB] bg-white text-[#174D35] text-[11px] sm:text-xs font-semibold hover:bg-[#F5F8F4] cursor-pointer"
+                      className="py-2 rounded-xl border border-[#D8E2DB] bg-white text-[#174D35] text-xs font-semibold hover:bg-[#F5F8F4] cursor-pointer"
                     >
                       Details
                     </button>
@@ -356,7 +380,7 @@ export function ServicesPage({
                       onClick={() =>
                         item.isWorker ? onBookWorker(item.workerRole) : onBookService(item.categoryId)
                       }
-                      className="py-1.5 sm:py-2 rounded-xl bg-[#174D35] text-white text-[11px] sm:text-xs font-bold hover:bg-[#258653] flex items-center justify-center gap-1 cursor-pointer"
+                      className="py-2 rounded-xl bg-[#174D35] text-white text-xs font-bold hover:bg-[#258653] flex items-center justify-center gap-1 cursor-pointer"
                     >
                       Book <ArrowRight className="w-3 h-3" />
                     </button>

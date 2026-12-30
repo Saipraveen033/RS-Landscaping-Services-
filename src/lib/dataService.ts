@@ -16,7 +16,6 @@ import {
 } from 'firebase/firestore';
 import { z } from 'zod';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
-import { CORE_SERVICE_CATEGORIES, doesServiceMatchCategory } from '../types/serviceBooking';
 import {
   ActivityLog,
   AdminUser,
@@ -1309,59 +1308,5 @@ export async function seedStarterCatalog(pack: 'plants' | 'products' | 'services
     return count;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, pack);
-  }
-}
-
-export async function syncCoreServicesToCRM(
-  existingServices: ServiceItem[]
-): Promise<{ added: number; updated: number }> {
-  try {
-    const batch = writeBatch(db);
-    let added = 0;
-    let updated = 0;
-
-    CORE_SERVICE_CATEGORIES.forEach((cat, idx) => {
-      const existing = existingServices.find((s) => doesServiceMatchCategory(s.title, cat.id));
-      if (!existing) {
-        const ref = doc(collection(db, 'services'));
-        batch.set(ref, {
-          title: cat.title,
-          description: cat.description,
-          startingPrice: cat.startingPrice,
-          pricingUnit: cat.pricingUnit,
-          packages: cat.subServices.slice(0, 6),
-          imageUrl: cat.imageUrl,
-          videoUrl: '',
-          enabled: true,
-          featured: true,
-          views: 0,
-          sortOrder: idx + 1,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        added++;
-      } else if (!existing.imageUrl || (existing.packages || []).length === 0) {
-        batch.update(doc(db, 'services', existing.id), {
-          imageUrl: existing.imageUrl || cat.imageUrl,
-          packages:
-            existing.packages && existing.packages.length > 0
-              ? existing.packages.slice(0, 6)
-              : cat.subServices.slice(0, 6),
-          updatedAt: serverTimestamp(),
-        });
-        updated++;
-      }
-    });
-
-    if (added > 0 || updated > 0) {
-      await batch.commit();
-      void logActivity(
-        `Synced website services into CRM (+${added} added, ${updated} updated)`,
-        'Services'
-      );
-    }
-    return { added, updated };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'services');
   }
 }

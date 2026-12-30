@@ -185,25 +185,6 @@ export const CORE_SERVICE_CATEGORIES: ServiceCatalogCategory[] = [
   },
 ];
 
-export function doesServiceMatchCategory(serviceTitle: string, categoryId: string): boolean {
-  const t = (serviceTitle || '').toLowerCase();
-  if (!t) return false;
-  switch (categoryId) {
-    case 'garden-maintenance':
-      return t.includes('garden maintenance') || t.includes('landscaping maintenance');
-    case 'grass-cutting':
-      return t.includes('grass cutting') || t.includes('lawn');
-    case 'green-wall':
-      return t.includes('green wall') || t.includes('vertical garden');
-    case 'drip-irrigation':
-      return t.includes('drip') || t.includes('irrigation');
-    case 'pest-control':
-      return t.includes('pest');
-    default:
-      return false;
-  }
-}
-
 export interface WorkerProfile {
   id: string;
   name: string;
@@ -444,3 +425,26 @@ export function estimateBookingPrice(params: {
     totalEstimate: discounted + visitFee,
   };
 }
+
+export function doesServiceMatchCategory(serviceTitle: string, categoryId: string): boolean {
+  const title = (serviceTitle || '').toLowerCase();
+  const cat = (categoryId || '').toLowerCase();
+  if (!title || !cat) return false;
+  if (cat === 'garden-maintenance') {
+    return title.includes('maintenance') || title.includes('garden cleaning') || title.includes('pruning');
+  }
+  if (cat === 'grass-cutting') {
+    return title.includes('grass') || title.includes('lawn') || title.includes('mowing') || title.includes('turf');
+  }
+  if (cat === 'green-wall') {
+    return title.includes('green wall') || title.includes('vertical garden');
+  }
+  if (cat === 'drip-irrigation') {
+    return title.includes('drip') || title.includes('irrigation') || title.includes('watering');
+  }
+  if (cat === 'pest-control') {
+    return title.includes('pest') || title.includes('disease') || title.includes('insect');
+  }
+  return title.includes(cat.replace(/-/g, ' '));
+}
+

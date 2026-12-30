@@ -74,7 +74,10 @@ function isQuotaError(err: unknown): boolean {
     upper.includes('RESOURCE_EXHAUSTED') ||
     upper.includes('OVER_QUERY_LIMIT') ||
     upper.includes('OVERQUOTA') ||
-    upper.includes('QUOTA')
+    upper.includes('QUOTA') ||
+    upper.includes('RATE EXCEEDED') ||
+    upper.includes('RATE_LIMIT') ||
+    upper.includes('TOO MANY REQUESTS')
   );
 }
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CustomerProfileProvider } from './context/CustomerProfileContext';
@@ -81,7 +81,16 @@ function AppContent() {
   const [hasLiveCatalog, setHasLiveCatalog] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
-  const loadPublic = useCallback(async () => {
+  const lastPublicLoadRef = useRef<number>(0);
+  const publicInFlightRef = useRef<boolean>(false);
+
+  const loadPublic = useCallback(async (force = false) => {
+    const now = Date.now();
+    if (publicInFlightRef.current) return;
+    if (!force && lastPublicLoadRef.current > 0 && now - lastPublicLoadRef.current < 60_000) {
+      return;
+    }
+    publicInFlightRef.current = true;
     try {
       const [sc, svs, pl, pr, sv, pj, tm, wk] = await Promise.all([
         fetchSiteContent().catch(() => null),
@@ -110,13 +119,15 @@ function AppContent() {
       setProjects(pj);
       setTestimonials(tm);
       setWorkers(wk);
+      lastPublicLoadRef.current = Date.now();
     } finally {
+      publicInFlightRef.current = false;
       setLoadingPublic(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadPublic();
+    void loadPublic(true);
   }, [loadPublic]);
 
   useEffect(() => {
@@ -215,7 +226,7 @@ function AppContent() {
             <>
               <AdminShell
                 onBackToSite={navigatePublic}
-                onPublicDataChanged={loadPublic}
+                onPublicDataChanged={() => loadPublic(true)}
                 onPreviewPlant={(p) => setPreviewPlant(p)}
               />
               {previewPlant && (

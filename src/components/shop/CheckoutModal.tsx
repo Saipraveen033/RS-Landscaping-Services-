@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { DEFAULT_SITE_CONTENT, PAYMENT_METHODS, PaymentMethod, SiteContent } from '../../types/crm';
 import { useCart } from '../../context/CartContext';
-import { useCustomerProfile } from '../../context/CustomerProfileContext';
 import { placeCustomerOrder } from '../../lib/dataService';
 import {
   derivePaymentStatus,
@@ -42,8 +41,6 @@ const CASHFREE_CHANNELS = [
 
 export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: CheckoutModalProps) {
   const { notify } = useToast();
-  const { effectiveName, effectivePhone, effectiveEmail, defaultAddress, recordLocalOrder } =
-    useCustomerProfile();
   const {
     items,
     itemCount,
@@ -83,24 +80,7 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
           : prev
       );
     }
-    if (isCheckoutOpen) {
-      setForm((prev) => ({
-        ...prev,
-        customerName: prev.customerName || effectiveName || '',
-        customerPhone: prev.customerPhone || effectivePhone || '',
-        customerEmail: prev.customerEmail || effectiveEmail || '',
-        deliveryAddress: prev.deliveryAddress || defaultAddress?.address || '',
-        pincode: prev.pincode || defaultAddress?.pincode || '',
-      }));
-    }
-  }, [
-    isCheckoutOpen,
-    checkoutOrderType,
-    effectiveName,
-    effectivePhone,
-    effectiveEmail,
-    defaultAddress,
-  ]);
+  }, [isCheckoutOpen, checkoutOrderType]);
 
   const handleClose = () => {
     setReceiptData(null);
@@ -188,14 +168,6 @@ export function CheckoutModal({ currencySymbol, whatsappNumber, siteContent }: C
         businessWebsite: website,
         currencySymbol: currencySymbol || content.currencySymbol || '₹',
         whatsappNumber: whatsappNumber || content.whatsappNumber || '',
-      });
-
-      recordLocalOrder({
-        orderNumber: res.orderNumber,
-        totalAmount: res.totalAmount,
-        itemCount: items.reduce((sum, it) => sum + it.quantity, 0),
-        date: res.orderDate,
-        status: 'Order Received',
       });
 
       clearCart();

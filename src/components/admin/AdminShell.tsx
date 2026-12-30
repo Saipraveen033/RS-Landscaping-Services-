@@ -139,7 +139,10 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
   const [workers, setWorkers] = useState<WorkerProfile[]>([]);
   const [serviceReviews, setServiceReviews] = useState<ServiceReview[]>([]);
 
+  const loadInFlightRef = React.useRef(false);
   const loadAll = useCallback(async () => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     try {
       const [pl, pr, ord, svb, svs, sv, pj, enq, qt, pu, ac, tm, ad, sc, sbk, wk, sr] = await Promise.all([
         fetchPlants(),
@@ -180,6 +183,7 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to sync CRM data.', 'error');
     } finally {
+      loadInFlightRef.current = false;
       setLoading(false);
     }
   }, [notify]);

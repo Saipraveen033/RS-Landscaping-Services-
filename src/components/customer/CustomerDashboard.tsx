@@ -142,8 +142,10 @@ export function CustomerDashboard({
   const [supportMessage, setSupportMessage] = useState('');
   const [submittingSupport, setSubmittingSupport] = useState(false);
 
+  const loadingRef = React.useRef(false);
   const loadCustomerData = useCallback(async () => {
-    if (!user) return;
+    if (!user || loadingRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
     try {
       const [bk, notifs, allRev] = await Promise.all([
@@ -155,13 +157,14 @@ export function CustomerDashboard({
       setBookings(bk);
       setNotifications(notifs);
       setReviews(allRev.filter((r) => r.customerUid === user.uid));
-      if (bk.length > 0 && !supportBookingNumber) {
-        setSupportBookingNumber(bk[0].bookingNumber);
+      if (bk.length > 0) {
+        setSupportBookingNumber((prev) => prev || bk[0].bookingNumber);
       }
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
-  }, [user, refreshProfile, supportBookingNumber]);
+  }, [user, refreshProfile]);
 
   useEffect(() => {
     void loadCustomerData();
