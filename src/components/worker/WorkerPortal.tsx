@@ -140,7 +140,7 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
           const matchedByAuth = list.find((w) => w.authUid && w.authUid === user.uid && w.active);
           if (matchedByAuth) {
             setActiveWorker(matchedByAuth);
-          } else if (savedId && isAdmin) {
+          } else if (savedId) {
             const found = list.find((w) => w.id === savedId && w.active);
             if (found) setActiveWorker(found);
           }
@@ -151,7 +151,7 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
       },
       () => {
         setWorkersError(
-          'Your account does not yet have permission to view the worker roster. Ask the RS Landscaping admin to link your Google email to your Worker ID.'
+          'Unable to load the worker roster right now. Check your connection and try signing in again.'
         );
       }
     );

@@ -60,7 +60,7 @@ import {
 } from '../../types/crm';
 import { cn } from '../../lib/utils';
 import { useToast } from '../Toast';
-import { PWAInstallButton } from '../PWAInstallButton';
+import { AdminPortalDownload } from './AdminPortalDownload';
 import { DashboardOverview } from './DashboardOverview';
 import { PlantsModule } from './PlantsModule';
 import { ProductsModule } from './ProductsModule';
@@ -276,10 +276,10 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
             <span className="truncate">Open Worker Portal</span>
             <ExternalLink className="w-3.5 h-3.5 ml-auto shrink-0" />
           </a>
-          <PWAInstallButton
+          <AdminPortalDownload
             compact
-            label="Install CRM App"
-            className="w-full bg-white/10 text-white border-white/20 hover:bg-white/20"
+            label="Download CRM Portal"
+            className="w-full bg-[#A5D66D] text-[#143A28] hover:bg-[#b5e085] border border-[#8fbe59]"
           />
           <button
             type="button"
@@ -331,10 +331,10 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
                 );
               })}
               <div className="pt-2 mt-2 border-t border-white/10">
-                <PWAInstallButton
+                <AdminPortalDownload
                   compact
-                  label="Install CRM App"
-                  className="w-full bg-white/10 text-white border-white/20 hover:bg-white/20"
+                  label="Download CRM Portal"
+                  className="w-full bg-[#A5D66D] text-[#143A28] hover:bg-[#b5e085] border border-[#8fbe59]"
                 />
               </div>
               <button

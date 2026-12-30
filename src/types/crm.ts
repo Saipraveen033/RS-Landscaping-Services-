@@ -2,6 +2,16 @@ import { Timestamp } from 'firebase/firestore';
 
 export const ADMIN_OWNER_EMAIL = 'chalamalasettisaipraveen07@gmail.com';
 
+export const ADMIN_ALLOWED_EMAILS = [
+  'chalamalasettisaipraveen07@gmail.com',
+  'shivakotteti5@gmail.com',
+] as const;
+
+export function isAllowedAdminEmail(email?: string | null): boolean {
+  const normalized = (email || '').trim().toLowerCase();
+  return (ADMIN_ALLOWED_EMAILS as readonly string[]).includes(normalized);
+}
+
 export const STUDIO_IMAGES = {
   heroVilla: '/src/assets/images/hero_landscape_villa_1798104242208.jpg',
   greenWall: '/src/assets/images/service_green_wall_1798104241728.jpg',

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Download, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { Download, Loader2, Lock } from 'lucide-react';
 import {
-  ADMIN_OWNER_EMAIL,
+  ADMIN_ALLOWED_EMAILS,
   AdminUser,
   Enquiry,
   Plant,
@@ -9,7 +9,7 @@ import {
   Quotation,
   SiteContent,
 } from '../../types/crm';
-import { addAdminStaff, removeAdminStaff, saveSiteContent } from '../../lib/dataService';
+import { saveSiteContent } from '../../lib/dataService';
 import { exportToCsv, formatCurrency } from '../../lib/utils';
 import { useToast } from '../Toast';
 
@@ -118,15 +118,12 @@ interface SettingsModuleProps {
   seeding: boolean;
 }
 
-export function SettingsModule({ content, admins, onRefresh, onSeedPack, seeding }: SettingsModuleProps) {
+export function SettingsModule({ content, onRefresh, onSeedPack, seeding }: SettingsModuleProps) {
   const { notify } = useToast();
   const [gstNumber, setGstNumber] = useState(content.gstNumber);
   const [defaultGstPercent, setDefaultGstPercent] = useState(content.defaultGstPercent);
   const [currencySymbol, setCurrencySymbol] = useState(content.currencySymbol || '₹');
   const [saving, setSaving] = useState(false);
-
-  const [newAdmin, setNewAdmin] = useState({ uid: '', email: '', name: '', role: 'Staff' as 'Owner' | 'Manager' | 'Staff' });
-  const [addingAdmin, setAddingAdmin] = useState(false);
 
   const handleSaveBilling = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,21 +136,6 @@ export function SettingsModule({ content, admins, onRefresh, onSeedPack, seeding
       notify(err instanceof Error ? err.message : 'Failed to save settings.', 'error');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleAddAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAddingAdmin(true);
-    try {
-      await addAdminStaff(newAdmin);
-      setNewAdmin({ uid: '', email: '', name: '', role: 'Staff' });
-      notify('Admin access granted.', 'success');
-      await onRefresh();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to add admin user.', 'error');
-    } finally {
-      setAddingAdmin(false);
     }
   };
 
@@ -188,52 +170,26 @@ export function SettingsModule({ content, admins, onRefresh, onSeedPack, seeding
         </button>
       </form>
 
-      {/* Role-Based Access */}
+      {/* Locked Admin Allowlist */}
       <div className="bg-white border border-[#D8E2DB] rounded-xl p-6 space-y-4">
-        <h3 className="text-sm font-semibold text-[#143A28] border-b border-[#E7F0EA] pb-2">Authorized Admin Team</h3>
+        <div className="flex items-center gap-2 border-b border-[#E7F0EA] pb-2">
+          <Lock className="w-4 h-4 text-[#143A28]" />
+          <h3 className="text-sm font-semibold text-[#143A28]">Authorized Admin CRM Accounts</h3>
+        </div>
         <p className="text-xs text-[#5A6B60]">
-          Primary Owner: <span className="font-mono text-[#142019]">{ADMIN_OWNER_EMAIL}</span> (always authorized when email-verified).
+          Access to the Admin CRM Portal is strictly locked in both the app and Firestore Security Rules to only these two verified Google accounts. No other accounts can operate the Admin CRM Portal.
         </p>
 
-        {admins.length > 0 && (
-          <div className="divide-y divide-[#E7F0EA]">
-            {admins.map((a) => (
-              <div key={a.id} className="py-2.5 flex items-center justify-between text-sm">
-                <div>
-                  <p className="font-medium text-[#142019]">{a.name} · <span className="text-xs text-[#1B4D36]">{a.role}</span></p>
-                  <p className="text-xs font-mono text-[#5A6B60]">{a.email} · {a.uid}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await removeAdminStaff(a.uid, a.email);
-                    notify('Admin removed.', 'success');
-                    await onRefresh();
-                  }}
-                  className="p-1.5 rounded hover:bg-red-50 text-red-700 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <form onSubmit={handleAddAdmin} className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-[#E7F0EA]">
-          <input required value={newAdmin.uid} onChange={(e) => setNewAdmin({ ...newAdmin, uid: e.target.value })} placeholder="Firebase Auth UID *" className="px-3 py-2 text-sm font-mono border border-[#D8E2DB] rounded-lg" />
-          <input required type="email" value={newAdmin.email} onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })} placeholder="Staff Email *" className="px-3 py-2 text-sm border border-[#D8E2DB] rounded-lg" />
-          <input required value={newAdmin.name} onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })} placeholder="Full Name *" className="px-3 py-2 text-sm border border-[#D8E2DB] rounded-lg" />
-          <div className="flex gap-2">
-            <select value={newAdmin.role} onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value as 'Owner' | 'Manager' | 'Staff' })} className="px-2 py-2 text-sm border border-[#D8E2DB] rounded-lg bg-white">
-              <option value="Manager">Manager</option>
-              <option value="Staff">Staff</option>
-            </select>
-            <button type="submit" disabled={addingAdmin} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#143A28] text-white text-xs font-medium cursor-pointer shrink-0">
-              <UserPlus className="w-3.5 h-3.5" />
-              Add
-            </button>
-          </div>
-        </form>
+        <div className="divide-y divide-[#E7F0EA] rounded-xl border border-[#D8E2DB] bg-[#F8FAF8]">
+          {ADMIN_ALLOWED_EMAILS.map((email, idx) => (
+            <div key={email} className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+              <span className="font-mono text-xs sm:text-sm text-[#142019] break-all">{email}</span>
+              <span className="text-[11px] font-semibold text-[#143A28] bg-[#E7F0EA] px-2.5 py-1 rounded-md shrink-0">
+                {idx === 0 ? 'Primary Owner' : 'Admin'}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Starter Packs */}

@@ -213,6 +213,30 @@ function AppContent() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
+  // Dynamically swap Web App Manifest & title so the Admin CRM Portal installs as its own standalone app
+  useEffect(() => {
+    const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (route === 'admin') {
+      document.title = 'RS Landscaping — Admin CRM';
+      if (manifestLink) {
+        if (!manifestLink.dataset.publicHref) {
+          manifestLink.dataset.publicHref = manifestLink.getAttribute('href') || '/manifest.webmanifest';
+        }
+        manifestLink.setAttribute('href', '/admin-manifest.webmanifest');
+      }
+    } else if (route === 'worker') {
+      document.title = 'RS Landscaping — Worker Portal';
+      if (manifestLink && manifestLink.dataset.publicHref) {
+        manifestLink.setAttribute('href', manifestLink.dataset.publicHref);
+      }
+    } else {
+      document.title = 'RS Landscaping Services — Nursery & Landscape Design';
+      if (manifestLink && manifestLink.dataset.publicHref) {
+        manifestLink.setAttribute('href', manifestLink.dataset.publicHref);
+      }
+    }
+  }, [route]);
+
   useEffect(() => {
     const onHashChange = () => {
       const h = window.location.hash;

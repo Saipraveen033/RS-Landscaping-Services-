@@ -15,6 +15,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'offline.html',
+          'admin-manifest.webmanifest',
           'apple-touch-icon.png',
           'favicon-32x32.png',
           'pwa-192x192.png',
@@ -25,7 +26,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'RS Landscaping',
           short_name: 'RS Landscape',
-          description: 'Curated nursery plants, garden architecture, site visit booking, and CRM from RS Landscaping Services.',
+          description: 'Curated nursery plants, garden architecture, and site visit booking from RS Landscaping Services.',
           theme_color: '#143A28',
           background_color: '#FFFFFF',
           display: 'standalone',

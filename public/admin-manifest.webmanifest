@@ -1,0 +1,33 @@
+{
+  "id": "/#admin",
+  "name": "RS Landscaping Admin CRM",
+  "short_name": "RS Admin",
+  "description": "Private Admin CRM Portal for RS Landscaping Services.",
+  "theme_color": "#143A28",
+  "background_color": "#143A28",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "start_url": "/#admin",
+  "scope": "/",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

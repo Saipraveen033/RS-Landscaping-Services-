@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getAuthErrorMessage } from '../../lib/firebase';
+import { AdminPortalDownload } from './AdminPortalDownload';
 
 interface AdminLoginProps {
   onBackToSite: () => void;
@@ -99,7 +100,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
 
   return (
     <div className="min-h-screen bg-transparent flex flex-col">
-      <div className="p-6">
+      <div className="p-6 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackToSite}
@@ -108,6 +109,7 @@ export function AdminLogin({ onBackToSite }: AdminLoginProps) {
           <ArrowLeft className="w-4 h-4" />
           Back to Public Website
         </button>
+        <AdminPortalDownload compact label="Download CRM Portal" />
       </div>
 
       <div className="flex-1 flex items-center justify-center px-6 pb-16">

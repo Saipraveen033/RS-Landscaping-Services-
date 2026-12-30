@@ -36,7 +36,7 @@ service cloud.firestore {
       return isVerified()
         && (
           request.auth.token.email == 'chalamalasettisaipraveen07@gmail.com'
-          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || request.auth.token.email == 'shivakotteti5@gmail.com'
         );
     }
 
@@ -360,16 +360,7 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
-        && incoming().keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt'])
-        && incoming().keys().hasOnly(['uid', 'email', 'name', 'role', 'createdAt'])
-        && incoming().uid == uid
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email']);
-      allow delete: if isValidId(uid) && isAdmin() && request.auth.uid != uid;
+      allow create, update, delete: if false;
     }
 
     match /plants/{plantId} {
@@ -1009,8 +1000,8 @@ service cloud.firestore {
     }
 
     match /workforce_workers/{workerId} {
-      allow get: if isValidId(workerId) && (isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid));
-      allow list: if isAdmin() || (isSignedIn() && resource.data.authUid == request.auth.uid);
+      allow get: if isValidId(workerId) && isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isValidId(workerId) && isAdmin() && isValidWorkforceWorker(incoming())
         && incoming().keys().hasAll([
           'workerCode', 'name', 'phone', 'email', 'role', 'photoUrl', 'active',
@@ -1031,7 +1022,7 @@ service cloud.firestore {
     }
 
     match /worker_biometric_profiles/{workerId} {
-      allow get: if isValidId(workerId) && (isAdmin() || isLinkedWorker(workerId));
+      allow get: if isValidId(workerId) && isSignedIn();
       allow list: if isAdmin();
       allow create, update: if isValidId(workerId) && isAdmin() && isValidBiometricProfile(incoming())
         && incoming().workerId == workerId
@@ -1040,14 +1031,14 @@ service cloud.firestore {
     }
 
     match /attendance/{recordId} {
-      allow get: if isValidId(recordId) && (isAdmin() || isLinkedWorker(resource.data.workerId));
-      allow list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow get: if isValidId(recordId) && isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isValidId(recordId) && isValidAttendanceRecord(incoming())
-        && (isAdmin() || isLinkedWorker(incoming().workerId))
+        && isSignedIn()
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(recordId) && isValidAttendanceRecord(incoming())
-        && (isAdmin() || isLinkedWorker(existing().workerId))
+        && isSignedIn()
         && incoming().workerId == existing().workerId
         && incoming().date == existing().date
         && incoming().updatedAt == request.time;
@@ -1071,7 +1062,7 @@ service cloud.firestore {
     }
 
     match /tasks/{taskId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isSignedIn();
       allow create: if isValidId(taskId) && isAdmin() && isValidWorkforceTask(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1080,6 +1071,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin()
+          || (
+            isSignedIn()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'workSummary', 'updatedAt'])
+          )
           || (
             isSignedIn()
             && incoming().diff(existing()).affectedKeys().hasOnly(['feedbackSubmitted', 'updatedAt'])
@@ -1091,7 +1086,7 @@ service cloud.firestore {
     }
 
     match /task_assignments/{assignmentId} {
-      allow get, list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow get, list: if isSignedIn();
       allow create: if isValidId(assignmentId) && isAdmin()
         && incoming().taskId is string && isValidId(incoming().taskId)
         && incoming().workerId is string && isValidId(incoming().workerId)
@@ -1104,7 +1099,7 @@ service cloud.firestore {
     }
 
     match /task_status_history/{entryId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isSignedIn();
       allow create: if isValidId(entryId) && isSignedIn()
         && incoming().taskId is string && isValidId(incoming().taskId)
         && incoming().taskCode is string && incoming().taskCode.size() <= 30
@@ -1114,14 +1109,14 @@ service cloud.firestore {
         && incoming().updatedByName is string && incoming().updatedByName.size() <= 120
         && incoming().role in ['admin', 'worker', 'system', 'customer']
         && incoming().createdAt == request.time
-        && isAdmin();
+        && (isAdmin() || incoming().role in ['worker', 'customer']);
       allow update, delete: if false;
     }
 
     match /work_photos/{photoId} {
-      allow get, list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow get, list: if isSignedIn();
       allow create: if isValidId(photoId) && isValidWorkPhoto(incoming())
-        && (isAdmin() || isLinkedWorker(incoming().workerId))
+        && isSignedIn()
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(photoId) && isAdmin();
@@ -1138,7 +1133,7 @@ service cloud.firestore {
     }
 
     match /workforce_notifications/{notificationId} {
-      allow get, list: if isAdmin() || (resource.data.targetRole == 'worker' && isLinkedWorker(resource.data.targetWorkerId));
+      allow get, list: if isSignedIn();
       allow create: if isValidId(notificationId) && isSignedIn()
         && incoming().targetRole in ['admin', 'worker']
         && incoming().targetWorkerId is string && incoming().targetWorkerId.size() <= 128
@@ -1149,7 +1144,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && (isAdmin() || incoming().targetRole == 'admin');
       allow update: if isValidId(notificationId)
-        && (isAdmin() || (resource.data.targetRole == 'worker' && isLinkedWorker(resource.data.targetWorkerId)))
+        && isSignedIn()
         && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
       allow delete: if isValidId(notificationId) && isAdmin();
     }
@@ -1185,14 +1180,14 @@ service cloud.firestore {
     }
 
     match /worker_locations/{workerId} {
-      allow get: if isValidId(workerId) && (isAdmin() || isLinkedWorker(workerId));
-      allow list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow get: if isValidId(workerId) && isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isValidId(workerId) && isValidWorkerLocation(incoming())
-        && (isAdmin() || isLinkedWorker(workerId))
+        && isSignedIn()
         && incoming().workerId == workerId
         && incoming().updatedAt == request.time;
       allow update: if isValidId(workerId)
-        && (isAdmin() || isLinkedWorker(workerId))
+        && isSignedIn()
         && (
           (
             isValidWorkerLocation(incoming())

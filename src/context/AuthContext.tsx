@@ -10,9 +10,8 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
-import { ADMIN_OWNER_EMAIL } from '../types/crm';
+import { auth } from '../lib/firebase';
+import { ADMIN_OWNER_EMAIL, isAllowedAdminEmail } from '../types/crm';
 
 interface AuthContextValue {
   user: User | null;
@@ -49,19 +48,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setCheckingRole(true);
       try {
-        if (currentUser.emailVerified && currentUser.email === ADMIN_OWNER_EMAIL) {
+        const normalized = (currentUser.email || '').trim().toLowerCase();
+        if (currentUser.emailVerified && isAllowedAdminEmail(normalized)) {
           setIsAdmin(true);
-          setAdminRole('Owner');
-        } else if (currentUser.emailVerified) {
-          const snap = await getDoc(doc(db, 'admins', currentUser.uid));
-          if (snap.exists()) {
-            const data = snap.data() as { role?: 'Owner' | 'Manager' | 'Staff' };
-            setIsAdmin(true);
-            setAdminRole(data.role || 'Staff');
-          } else {
-            setIsAdmin(false);
-            setAdminRole(null);
-          }
+          setAdminRole(normalized === ADMIN_OWNER_EMAIL ? 'Owner' : 'Manager');
         } else {
           setIsAdmin(false);
           setAdminRole(null);
