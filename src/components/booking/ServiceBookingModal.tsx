@@ -162,6 +162,14 @@ export function ServiceBookingModal({
   const [notes, setNotes] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [signingIn, setSigningIn] = useState<boolean>(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<{
+    bookingNumber: string;
+    serviceTitle: string;
+    scheduledDate: string;
+    scheduledTime: string;
+    address: string;
+    estimatedAmount: number;
+  } | null>(null);
 
   // Keep auto-filled fields in sync once profile finishes loading
   useEffect(() => {
@@ -336,7 +344,14 @@ export function ServiceBookingModal({
       });
 
       notify(`Confirmed! Booking ID: ${res.bookingNumber}`, 'success');
-      onBooked(res.bookingNumber);
+      setConfirmedBooking({
+        bookingNumber: res.bookingNumber,
+        serviceTitle: effectiveTitle,
+        scheduledDate,
+        scheduledTime,
+        address: address.trim(),
+        estimatedAmount: priceCalc.totalEstimate,
+      });
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not complete booking.', 'error');
     } finally {
@@ -345,6 +360,122 @@ export function ServiceBookingModal({
   };
 
   const hasSavedContact = Boolean(profile?.displayName && profile?.phone);
+
+  if (confirmedBooking) {
+    return (
+      <div className="fixed inset-0 z-[80] bg-[#F8FAF7] flex flex-col overflow-y-auto scroll-y-touch safe-bottom">
+        {/* Top bar */}
+        <div className="sticky top-0 z-10 px-5 sm:px-8 py-4 bg-white/90 backdrop-blur-md border-b border-[#E3EBE5] flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#258653] tabular-nums">
+              Booking ID: {confirmedBooking.bookingNumber}
+            </p>
+            <h2 className="text-lg sm:text-xl font-bold text-[#174D35]">
+              Booking Confirmed
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onBooked(confirmedBooking.bookingNumber)}
+            aria-label="Close confirmation"
+            className="w-10 h-10 rounded-xl bg-[#F5F8F4] hover:bg-[#DDF2E2] text-[#174D35] flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Full-screen spacious stage */}
+        <div className="flex-1 w-full max-w-5xl mx-auto px-5 sm:px-8 py-6 sm:py-10 flex items-center justify-center">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="w-full grid grid-cols-1 md:grid-cols-[1.05fr_0.95fr] gap-6 sm:gap-10 items-center"
+          >
+            {/* Large, crystal-clear animation hero */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+              className="w-full rounded-3xl overflow-hidden bg-white border border-[#DCE7DE] shadow-xl flex items-center justify-center p-2 sm:p-4"
+            >
+              <img
+                src="/assets/aistudio/From_Booking_to_Beautiful_Garden-gif_animation_after_the_booking_of_the_grass_cutting_84da055d.gif"
+                alt="Booking Confirmed animation"
+                className="w-full max-w-[460px] max-h-[60dvh] md:max-h-[72dvh] h-auto object-contain rounded-2xl block mx-auto"
+              />
+            </motion.div>
+
+            {/* Clear confirmation summary & actions */}
+            <div className="space-y-6 text-center md:text-left">
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDF2E2] text-[#174D35] text-xs font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-[#258653]" />
+                  Confirmed Successfully
+                </span>
+                <h3 className="text-2xl sm:text-4xl font-bold text-[#174D35] tracking-tight leading-tight">
+                  We&rsquo;re on our way to a greener space!
+                </h3>
+                <p className="text-sm sm:text-base text-[#52665A] leading-relaxed">
+                  Your request is confirmed. Our RS Landscaping team will assign a professional shortly and keep you updated.
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#D8E2DB] shadow-sm p-5 text-left text-sm space-y-3">
+                <div className="flex justify-between gap-4 pb-2.5 border-b border-[#EDF3EE]">
+                  <span className="text-[#52665A]">Booking ID</span>
+                  <span className="font-bold text-[#258653] tabular-nums">
+                    {confirmedBooking.bookingNumber}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#52665A]">Service</span>
+                  <span className="font-bold text-[#174D35] text-right">
+                    {confirmedBooking.serviceTitle}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#52665A]">Date &amp; Time</span>
+                  <span className="font-semibold text-[#174D35] text-right">
+                    {confirmedBooking.scheduledDate} · {confirmedBooking.scheduledTime}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#52665A] shrink-0">Location</span>
+                  <span className="font-semibold text-[#174D35] text-right line-clamp-2 max-w-[65%]">
+                    {confirmedBooking.address}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 pt-3 border-t border-[#EDF3EE]">
+                  <span className="font-bold text-[#174D35]">Estimated Total</span>
+                  <span className="text-lg font-bold text-[#258653] tabular-nums">
+                    {formatCurrency(confirmedBooking.estimatedAmount, currencySymbol)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  onClick={() => onBooked(confirmedBooking.bookingNumber)}
+                  className="flex-1 py-3.5 px-6 rounded-2xl bg-[#174D35] text-white text-sm font-bold hover:bg-[#258653] transition-colors cursor-pointer shadow-lg"
+                >
+                  Track My Booking
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="py-3.5 px-6 rounded-2xl border border-[#D8E2DB] bg-white text-[#174D35] text-sm font-semibold hover:bg-[#F5F8F4] transition-colors cursor-pointer"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -360,7 +491,7 @@ export function ServiceBookingModal({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="relative z-10 w-full max-w-2xl max-h-[92dvh] bg-[#F5F8F4] rounded-t-3xl sm:rounded-3xl border border-white/85 shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        className="relative z-10 w-full max-w-3xl max-h-[92dvh] bg-[#F5F8F4] rounded-t-3xl sm:rounded-3xl border border-white/85 shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
         {/* Top bar */}
         <div className="px-5 py-4 bg-white border-b border-[#E3EBE5] flex items-center justify-between gap-3 shrink-0">

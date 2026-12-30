@@ -579,63 +579,71 @@ function SiteVisitInner({ content, settings, services, hasApiKey }: SiteVisitInn
         </div>
 
         {confirmation ? (
-          <div className="bg-white border border-[#D8E2DB] rounded-2xl p-8 sm:p-10 max-w-2xl mx-auto text-center space-y-5">
-            <div className="mx-auto w-14 h-14 rounded-full bg-[#E7F0EA] text-[#143A28] flex items-center justify-center">
-              <CheckCircle2 className="w-7 h-7" />
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-xs font-mono font-semibold text-[#1B4D36]">
-                Booking Ref: {confirmation.bookingNumber}
-              </p>
-              <h3 className="font-display text-2xl sm:text-3xl text-[#142019]">
-                Site visit request confirmed
-              </h3>
-              <p className="text-sm text-[#45564C]">
-                {confirmation.isFreeVisit
-                  ? 'GOOD NEWS! Your site visit is FREE.'
-                  : 'Our coordinator will approve the visit fee and confirm your appointment.'}
-              </p>
-            </div>
+          <div className="bg-white border border-[#D8E2DB] rounded-3xl p-6 sm:p-10 max-w-5xl mx-auto shadow-sm">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_1.05fr] gap-8 items-center">
+              <div className="w-full rounded-2xl overflow-hidden bg-[#FAFBF9] border border-[#E3EBE5] shadow-md p-2 sm:p-3 flex items-center justify-center">
+                <img
+                  src="/assets/aistudio/From_Booking_to_Beautiful_Garden-gif_animation_after_the_booking_of_the_grass_cutting_84da055d.gif"
+                  alt="Booking Confirmed animation"
+                  className="w-full max-w-[400px] max-h-[60dvh] h-auto object-contain rounded-xl block mx-auto"
+                />
+              </div>
 
-            <div className="grid grid-cols-3 gap-3 text-left bg-[#F8FAF8] border border-[#D8E2DB] rounded-xl p-4 text-xs">
-              <div>
-                <p className="text-[#5A6B60]">Road Distance</p>
-                <p className="font-mono font-semibold text-[#142019] mt-1 tabular-nums">
-                  {confirmation.distanceKm.toFixed(2)} km
-                </p>
-              </div>
-              <div>
-                <p className="text-[#5A6B60]">Visit Fee</p>
-                <p className="font-mono font-semibold text-[#143A28] mt-1 tabular-nums">
-                  {confirmation.isFreeVisit
-                    ? 'FREE'
-                    : confirmation.finalCharge > 0
-                    ? formatCurrency(confirmation.finalCharge, currency)
-                    : 'To be confirmed'}
-                </p>
-              </div>
-              <div>
-                <p className="text-[#5A6B60]">Slot</p>
-                <p className="font-medium text-[#142019] mt-1">
-                  {confirmation.preferredDate}
-                </p>
-                <p className="text-[11px] text-[#5A6B60]">{confirmation.preferredTime}</p>
-              </div>
-            </div>
+              <div className="space-y-5 text-center md:text-left">
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E7F0EA] text-[#143A28] text-xs font-mono font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Booking Ref: {confirmation.bookingNumber}
+                  </span>
+                  <h3 className="font-display text-3xl sm:text-4xl text-[#142019] leading-tight">
+                    Site visit request confirmed
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#45564C]">
+                    {confirmation.isFreeVisit
+                      ? 'GOOD NEWS! Your site visit is FREE.'
+                      : 'Our coordinator will approve the visit fee and confirm your appointment.'}
+                  </p>
+                </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <a
-                href={buildWhatsAppUrl(
-                  content.whatsappNumber,
-                  `Hello RS Landscaping Services, I just booked Site Visit ${confirmation.bookingNumber} (${confirmation.distanceKm.toFixed(2)} km, ${confirmation.isFreeVisit ? 'FREE' : confirmation.finalCharge > 0 ? formatCurrency(confirmation.finalCharge, currency) : 'Charge TBC'}) for ${confirmation.preferredDate} (${confirmation.preferredTime}).`
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36]"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Share on WhatsApp
-              </a>
+                <div className="grid grid-cols-3 gap-3 text-left bg-[#F8FAF8] border border-[#D8E2DB] rounded-2xl p-4 text-xs sm:text-sm">
+                  <div>
+                    <p className="text-[#5A6B60] text-xs">Road Distance</p>
+                    <p className="font-mono font-semibold text-[#142019] mt-1 tabular-nums">
+                      {confirmation.distanceKm.toFixed(2)} km
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#5A6B60] text-xs">Visit Fee</p>
+                    <p className="font-mono font-semibold text-[#143A28] mt-1 tabular-nums">
+                      {confirmation.isFreeVisit
+                        ? 'FREE'
+                        : confirmation.finalCharge > 0
+                        ? formatCurrency(confirmation.finalCharge, currency)
+                        : 'To be confirmed'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#5A6B60] text-xs">Slot</p>
+                    <p className="font-medium text-[#142019] mt-1">
+                      {confirmation.preferredDate}
+                    </p>
+                    <p className="text-[11px] text-[#5A6B60]">{confirmation.preferredTime}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
+                  <a
+                    href={buildWhatsAppUrl(
+                      content.whatsappNumber,
+                      `Hello RS Landscaping Services, I just booked Site Visit ${confirmation.bookingNumber} (${confirmation.distanceKm.toFixed(2)} km, ${confirmation.isFreeVisit ? 'FREE' : confirmation.finalCharge > 0 ? formatCurrency(confirmation.finalCharge, currency) : 'Charge TBC'}) for ${confirmation.preferredDate} (${confirmation.preferredTime}).`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#143A28] text-white text-sm font-medium hover:bg-[#1B4D36]"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Share on WhatsApp
+                  </a>
               <button
                 type="button"
                 onClick={() => {
@@ -654,10 +662,12 @@ function SiteVisitInner({ content, settings, services, hasApiKey }: SiteVisitInn
                     preferredTime: SITE_VISIT_TIME_SLOTS[0] as string,
                   });
                 }}
-                className="px-5 py-2.5 rounded-lg border border-[#D8E2DB] bg-white text-sm font-medium text-[#143A28] hover:bg-[#F8FAF8] cursor-pointer"
-              >
-                Book Another Visit
-              </button>
+                  className="px-5 py-3 rounded-xl border border-[#D8E2DB] bg-white text-sm font-medium text-[#143A28] hover:bg-[#F8FAF8] cursor-pointer"
+                >
+                  Book Another Visit
+                </button>
+              </div>
+              </div>
             </div>
           </div>
         ) : (
