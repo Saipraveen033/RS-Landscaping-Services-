@@ -33,6 +33,8 @@ import {
   TaskStatusHistoryRecord,
   VerificationMethod,
   WorkerBiometricProfile,
+  WorkerLocation,
+  WorkerLocationStatus,
   WorkforceCustomer,
   WorkforceNotification,
   WorkforceTask,
@@ -54,6 +56,7 @@ export const WF_COLS = {
   feedback: 'customer_feedback',
   notifications: 'workforce_notifications',
   auditLogs: 'audit_logs',
+  workerLocations: 'worker_locations',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -1051,4 +1054,154 @@ export function downloadPdfReport(
   });
 
   docPdf.save(filename);
+}
+
+// ---------------------------------------------------------------------------
+// Live Worker Location Tracking & Dispatch Management
+// ---------------------------------------------------------------------------
+
+export function subscribeWorkerLocations(
+  onData: (locations: WorkerLocation[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe {
+  const q = query(collection(db, WF_COLS.workerLocations), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WorkerLocation, 'id'>) }))
+      );
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function upsertWorkerLocation(params: {
+  worker: WorkforceWorker;
+  lat: number;
+  lng: number;
+  accuracyMeters?: number;
+  sharingActive: boolean;
+  status: WorkerLocationStatus;
+  currentTaskId?: string;
+  currentTaskCode?: string;
+  source: WorkerLocation['source'];
+}): Promise<void> {
+  if (!Number.isFinite(params.lat) || !Number.isFinite(params.lng)) return;
+  const nowIso = new Date().toISOString();
+  try {
+    await setDoc(
+      doc(db, WF_COLS.workerLocations, params.worker.id),
+      {
+        workerId: params.worker.id,
+        workerCode: params.worker.workerCode,
+        workerName: params.worker.name,
+        role: params.worker.role,
+        photoUrl: params.worker.photoUrl || '',
+        lat: Number(params.lat),
+        lng: Number(params.lng),
+        accuracyMeters: Math.max(0, Math.round(params.accuracyMeters || 0)),
+        sharingActive: Boolean(params.sharingActive),
+        status: params.status,
+        currentTaskId: params.currentTaskId || '',
+        currentTaskCode: params.currentTaskCode || '',
+        source: params.source,
+        updatedAtIso: nowIso,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('Worker location update skipped:', err);
+  }
+}
+
+export async function stopWorkerLocationSharing(workerId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, WF_COLS.workerLocations, workerId), {
+      sharingActive: false,
+      status: 'Offline',
+      updatedAtIso: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Location doc may not exist yet; safe to ignore
+  }
+}
+
+export async function dispatchTaskToWorker(params: {
+  task: WorkforceTask;
+  worker: WorkforceWorker;
+  distanceKm?: number | null;
+  mode: 'assign' | 'add';
+}): Promise<void> {
+  const { task, worker, mode } = params;
+  const nextIds =
+    mode === 'add'
+      ? Array.from(new Set([...task.assignedWorkerIds, worker.id]))
+      : [worker.id];
+  const existingNameMap = new Map<string, string>();
+  task.assignedWorkerIds.forEach((id, idx) => {
+    if (task.assignedWorkerNames[idx]) existingNameMap.set(id, task.assignedWorkerNames[idx]);
+  });
+  existingNameMap.set(worker.id, `${worker.workerCode} – ${worker.name}`);
+  const nextNames = nextIds.map((id) => existingNameMap.get(id) || worker.name);
+
+  const distNote =
+    typeof params.distanceKm === 'number' && Number.isFinite(params.distanceKm)
+      ? ` (~${params.distanceKm.toFixed(1)} km away)`
+      : '';
+
+  try {
+    await updateDoc(doc(db, WF_COLS.tasks, task.id), {
+      assignedWorkerIds: nextIds,
+      assignedWorkerNames: nextNames,
+      updatedAt: serverTimestamp(),
+    });
+
+    await addDoc(collection(db, WF_COLS.assignments), {
+      taskId: task.id,
+      taskCode: task.taskCode,
+      workerId: worker.id,
+      workerCode: worker.workerCode,
+      workerName: worker.name,
+      active: true,
+      assignedByEmail: auth.currentUser?.email || 'admin@rslandscaping.in',
+      assignedAt: serverTimestamp(),
+    });
+
+    await addDoc(collection(db, WF_COLS.history), {
+      taskId: task.id,
+      taskCode: task.taskCode,
+      status: task.status,
+      note:
+        mode === 'add'
+          ? `Added ${worker.workerCode} – ${worker.name}${distNote} via Live Dispatch Map`
+          : `Dispatched/reassigned to ${worker.workerCode} – ${worker.name}${distNote} via Live Dispatch Map`,
+      updatedByUid: auth.currentUser?.uid || 'admin',
+      updatedByName: auth.currentUser?.email || 'Admin',
+      role: 'admin',
+      gpsLat: 0,
+      gpsLng: 0,
+      createdAt: serverTimestamp(),
+    });
+
+    await pushWorkforceNotification({
+      targetRole: 'worker',
+      targetWorkerId: worker.id,
+      category: 'task',
+      title: `Dispatched: ${task.taskCode} (${task.serviceCategory})`,
+      message: `${task.customerName} · ${task.address}${distNote}. Open your portal to accept and navigate.`,
+      taskId: task.id,
+    });
+
+    await writeAuditLog({
+      action: mode === 'add' ? 'Added Worker via Live Map' : 'Dispatched Task via Live Map',
+      module: 'Live Dispatch',
+      targetId: task.id,
+      details: `${task.taskCode} → ${worker.workerCode} – ${worker.name}${distNote}`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `${WF_COLS.tasks}/${task.id}`);
+  }
 }

@@ -9,13 +9,43 @@ export function formatCurrency(amount: number, symbol = '₹'): string {
 export function isSafeUrl(url: string): boolean {
   if (!url) return true;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/src/assets/')) return true;
+  if (trimmed.startsWith('/src/assets/') || trimmed.startsWith('/assets/')) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
+}
+
+export function normalizeImageLink(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/src/assets/') || trimmed.startsWith('/assets/')) return trimmed;
+
+  // Convert Google Drive share links to direct viewable image links
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveFileMatch?.[1]) {
+    return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
+  }
+  const driveOpenMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
+  if (driveOpenMatch?.[1]) {
+    return `https://drive.google.com/uc?export=view&id=${driveOpenMatch[1]}`;
+  }
+
+  // Convert Dropbox share links to raw direct links
+  if (trimmed.includes('dropbox.com/')) {
+    try {
+      const u = new URL(trimmed);
+      u.searchParams.delete('dl');
+      u.searchParams.set('raw', '1');
+      return u.toString();
+    } catch {
+      return trimmed;
+    }
+  }
+
+  return trimmed;
 }
 
 export function buildWhatsAppUrl(phone: string, message: string): string {

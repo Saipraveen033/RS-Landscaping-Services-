@@ -566,7 +566,10 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().orderNumber == existing().orderNumber
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'items', 'subtotal', 'discountSavings', 'deliveryFee', 'totalAmount',
+          'hasQuoteItems', 'status', 'notes', 'updatedAt'
+        ]);
       allow delete: if isValidId(orderId) && isAdmin();
     }
 
@@ -1162,6 +1165,48 @@ service cloud.firestore {
         && incoming().details is string && incoming().details.size() <= 500
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    function isValidWorkerLocation(d) {
+      return d.workerId is string && isValidId(d.workerId)
+        && d.workerCode is string && d.workerCode.size() <= 24
+        && d.workerName is string && d.workerName.size() <= 120
+        && d.role is string && d.role.size() <= 120
+        && isSafeUrl(d.photoUrl)
+        && (d.lat is int || d.lat is float) && d.lat >= -90 && d.lat <= 90
+        && (d.lng is int || d.lng is float) && d.lng >= -180 && d.lng <= 180
+        && (d.accuracyMeters is int || d.accuracyMeters is float) && d.accuracyMeters >= 0 && d.accuracyMeters <= 50000
+        && d.sharingActive is bool
+        && d.status in ['Available', 'On the Way', 'At Site', 'Offline']
+        && d.currentTaskId is string && d.currentTaskId.size() <= 128
+        && d.currentTaskCode is string && d.currentTaskCode.size() <= 30
+        && d.source in ['gps_live', 'checkin', 'task_update', 'manual_admin']
+        && d.updatedAtIso is string && d.updatedAtIso.size() <= 60;
+    }
+
+    match /worker_locations/{workerId} {
+      allow get: if isValidId(workerId) && (isAdmin() || isLinkedWorker(workerId));
+      allow list: if isAdmin() || isLinkedWorker(resource.data.workerId);
+      allow create: if isValidId(workerId) && isValidWorkerLocation(incoming())
+        && (isAdmin() || isLinkedWorker(workerId))
+        && incoming().workerId == workerId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(workerId)
+        && (isAdmin() || isLinkedWorker(workerId))
+        && (
+          (
+            isValidWorkerLocation(incoming())
+            && incoming().workerId == workerId
+            && incoming().updatedAt == request.time
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['sharingActive', 'status', 'updatedAtIso', 'updatedAt'])
+            && incoming().sharingActive == false
+            && incoming().status == 'Offline'
+            && incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if isValidId(workerId) && isAdmin();
     }
   }
 }

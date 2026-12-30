@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { ImagePlus, Link as LinkIcon, Loader2, Trash2, UploadCloud } from 'lucide-react';
 import { storage } from '../lib/firebase';
 import { STUDIO_IMAGE_LIBRARY } from '../types/crm';
-import { cn, compressImageFile, isSafeUrl } from '../lib/utils';
+import { cn, compressImageFile, isSafeUrl, normalizeImageLink } from '../lib/utils';
 import { MediaImage } from './MediaImage';
 import { useToast } from './Toast';
 
@@ -24,10 +24,99 @@ export function ImageUploader({
 }: ImageUploaderProps) {
   const { notify } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const autoTimerRef = useRef<number | null>(null);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [showLibrary, setShowLibrary] = useState(false);
+
+  const commitUrl = useCallback(
+    async (raw: string, silentInvalid = false) => {
+      const normalized = normalizeImageLink(raw);
+      if (!normalized) return;
+      if (!isSafeUrl(normalized) || normalized.length > 600) {
+        if (!silentInvalid) {
+          notify('Enter a valid http:// or https:// image link (max 600 characters).', 'error');
+        }
+        return;
+      }
+      if (imagesRef.current.includes(normalized)) {
+        setUrlInput('');
+        if (!silentInvalid) notify('This image link is already added.', 'info');
+        return;
+      }
+      if (imagesRef.current.length >= maxImages) {
+        if (maxImages === 1) {
+          onChange([normalized]);
+          setUrlInput('');
+          notify('Image updated from link.', 'success');
+          return;
+        }
+        if (!silentInvalid) notify(`Maximum ${maxImages} images allowed.`, 'info');
+        return;
+      }
+
+      setLinking(true);
+      try {
+        // Quick image preview preload check so broken links show a helpful note (still attaches on click)
+        const loaded = await new Promise<boolean>((resolve) => {
+          const img = new Image();
+          img.referrerPolicy = 'no-referrer';
+          const timer = window.setTimeout(() => resolve(true), 4500);
+          img.onload = () => {
+            window.clearTimeout(timer);
+            resolve(true);
+          };
+          img.onerror = () => {
+            window.clearTimeout(timer);
+            resolve(false);
+          };
+          img.src = normalized;
+        });
+
+        const latest = imagesRef.current;
+        if (latest.includes(normalized)) {
+          setUrlInput('');
+          return;
+        }
+        if (maxImages === 1) {
+          onChange([normalized]);
+        } else {
+          onChange([...latest, normalized].slice(0, maxImages));
+        }
+        setUrlInput('');
+        notify(
+          loaded
+            ? 'Image automatically uploaded from link!'
+            : 'Link attached! (Preview could not be verified — ensure it is a direct public image URL.)',
+          loaded ? 'success' : 'info'
+        );
+      } finally {
+        setLinking(false);
+      }
+    },
+    [maxImages, notify, onChange]
+  );
+
+  // Auto-attach link shortly after typing/pasting a full valid URL
+  useEffect(() => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    const looksLikeFullUrl =
+      /^https?:\/\/.+\..+/i.test(trimmed) || trimmed.startsWith('/assets/') || trimmed.startsWith('/src/assets/');
+    if (!looksLikeFullUrl) return;
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    autoTimerRef.current = window.setTimeout(() => {
+      void commitUrl(trimmed, true);
+    }, 550);
+    return () => {
+      if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    };
+  }, [urlInput, commitUrl]);
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -75,18 +164,8 @@ export function ImageUploader({
   };
 
   const addUrl = () => {
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
-    if (!isSafeUrl(trimmed)) {
-      notify('Enter a valid http:// or https:// image URL.', 'error');
-      return;
-    }
-    if (images.length >= maxImages) {
-      notify(`Maximum ${maxImages} images allowed.`, 'info');
-      return;
-    }
-    onChange([...images, trimmed]);
-    setUrlInput('');
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    void commitUrl(urlInput, false);
   };
 
   const removeAt = (idx: number) => {
@@ -155,36 +234,55 @@ export function ImageUploader({
             </button>
           </div>
           <p className="text-xs text-[#5A6B60]">
-            Auto-compressed to WebP (max 1400px) · Mobile camera uploads supported
+            Auto-compressed to WebP (max 1400px) · Paste an image link below to auto-upload
           </p>
         </div>
       </div>
 
-      {/* Paste external image URL */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <LinkIcon className="w-4 h-4 text-[#5A6B60] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="url"
-            value={urlInput}
-            onChange={(e) => setUrlInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addUrl();
-              }
-            }}
-            placeholder="Or paste hosted image URL (https://...)"
-            className="w-full pl-9 pr-3 py-2 text-sm border border-[#D8E2DB] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#143A28]/20 focus:border-[#143A28]"
-          />
+      {/* Paste external image URL (auto-uploads on paste) */}
+      <div className="space-y-1">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            {linking ? (
+              <Loader2 className="w-4 h-4 text-[#143A28] animate-spin absolute left-3 top-1/2 -translate-y-1/2" />
+            ) : (
+              <LinkIcon className="w-4 h-4 text-[#5A6B60] absolute left-3 top-1/2 -translate-y-1/2" />
+            )}
+            <input
+              type="url"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text').trim();
+                if (pasted) {
+                  e.preventDefault();
+                  setUrlInput(pasted);
+                  if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+                  void commitUrl(pasted, false);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addUrl();
+                }
+              }}
+              placeholder="Paste plant image link (auto-uploads immediately)..."
+              className="w-full pl-9 pr-3 py-2 text-sm border border-[#D8E2DB] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#143A28]/20 focus:border-[#143A28]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={linking || !urlInput.trim()}
+            onClick={addUrl}
+            className="px-4 py-2 text-sm font-medium rounded-lg border border-[#D8E2DB] bg-white text-[#142019] hover:bg-[#F2F7F3] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+          >
+            {linking ? 'Loading...' : 'Add Link'}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={addUrl}
-          className="px-4 py-2 text-sm font-medium rounded-lg border border-[#D8E2DB] bg-white text-[#142019] hover:bg-[#F2F7F3] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          Add URL
-        </button>
+        <p className="text-[11px] text-[#5A6B60]">
+          Supports direct image URLs, Google Drive share links, and Dropbox links — auto-uploads as soon as you paste.
+        </p>
       </div>
 
       {/* Studio Library Quick Picker */}

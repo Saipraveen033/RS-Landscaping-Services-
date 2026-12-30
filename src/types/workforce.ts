@@ -45,6 +45,28 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export const VERIFICATION_METHODS = ['face_liveness', 'manual_admin', 'pin_fallback'] as const;
 export type VerificationMethod = (typeof VERIFICATION_METHODS)[number];
 
+export const WORKER_LOCATION_STATUSES = ['Available', 'On the Way', 'At Site', 'Offline'] as const;
+export type WorkerLocationStatus = (typeof WORKER_LOCATION_STATUSES)[number];
+
+export interface WorkerLocation {
+  id: string; // equals workerId
+  workerId: string;
+  workerCode: string;
+  workerName: string;
+  role: string;
+  photoUrl: string;
+  lat: number;
+  lng: number;
+  accuracyMeters: number;
+  sharingActive: boolean;
+  status: WorkerLocationStatus;
+  currentTaskId: string;
+  currentTaskCode: string;
+  source: 'gps_live' | 'checkin' | 'task_update' | 'manual_admin';
+  updatedAtIso: string;
+  updatedAt?: Timestamp;
+}
+
 export interface WorkforceWorker {
   id: string;
   workerCode: string; // e.g., W-001
@@ -386,4 +408,18 @@ export function haversineDistanceKm(
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+}
+
+export function formatLocationAge(iso: string): { label: string; isFresh: boolean } {
+  if (!iso) return { label: 'No update', isFresh: false };
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return { label: 'No update', isFresh: false };
+  const diffSec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (diffSec < 60) return { label: 'Live just now', isFresh: true };
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 5) return { label: `${mins}m ago`, isFresh: true };
+  if (mins < 60) return { label: `${mins}m ago`, isFresh: false };
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return { label: `${hrs}h ago`, isFresh: false };
+  return { label: `${Math.floor(hrs / 24)}d ago`, isFresh: false };
 }

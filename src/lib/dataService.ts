@@ -992,6 +992,63 @@ export async function updateOrderStatus(
   }
 }
 
+export async function updateOrderItems(
+  id: string,
+  orderNumber: string,
+  rawItems: z.input<typeof orderSchema>['items']
+): Promise<{
+  items: CustomerOrder['items'];
+  subtotal: number;
+  discountSavings: number;
+  deliveryFee: number;
+  totalAmount: number;
+  hasQuoteItems: boolean;
+}> {
+  const validItems = orderSchema.shape.items.parse(rawItems);
+  const items = validItems.map((it) => {
+    const safeUnitPrice = it.priceOnRequest ? 0 : Math.max(0, Math.round(it.unitPrice * 100) / 100);
+    const safeRegPrice = it.priceOnRequest
+      ? 0
+      : Math.max(safeUnitPrice, Math.round(it.regularPrice * 100) / 100);
+    return {
+      itemId: it.itemId,
+      itemType: it.itemType,
+      name: it.name,
+      variantLabel: it.variantLabel || '',
+      imageUrl: it.imageUrl || '',
+      unit: it.unit || 'Plant',
+      quantity: it.quantity,
+      unitPrice: safeUnitPrice,
+      regularPrice: safeRegPrice,
+      total: Math.round(safeUnitPrice * it.quantity * 100) / 100,
+      priceOnRequest: it.priceOnRequest,
+    };
+  });
+
+  const subtotal = Math.round(items.reduce((sum, it) => sum + it.total, 0) * 100) / 100;
+  const mrpTotal = Math.round(items.reduce((sum, it) => sum + it.regularPrice * it.quantity, 0) * 100) / 100;
+  const discountSavings = Math.max(0, Math.round((mrpTotal - subtotal) * 100) / 100);
+  const hasQuoteItems = items.some((it) => it.priceOnRequest);
+  const deliveryFee = subtotal === 0 || subtotal >= 1500 ? 0 : 149;
+  const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
+
+  try {
+    await updateDoc(doc(db, 'orders', id), {
+      items,
+      subtotal,
+      discountSavings,
+      deliveryFee,
+      totalAmount,
+      hasQuoteItems,
+      updatedAt: serverTimestamp(),
+    });
+    void logActivity(`Updated plants/items in order ${orderNumber}`, 'Orders');
+    return { items, subtotal, discountSavings, deliveryFee, totalAmount, hasQuoteItems };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
+  }
+}
+
 export async function deleteOrder(id: string, orderNumber: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'orders', id));

@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Navigation,
   Phone,
+  Radio,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -39,6 +40,7 @@ import {
   INITIAL_WORKFORCE_DEMO_WORKERS,
   TASK_STATUS_STYLE,
   WORKER_NEXT_ACTION,
+  WorkerLocationStatus,
   WorkforceNotification,
   WorkforceTask,
   WorkforceWorker,
@@ -51,6 +53,7 @@ import {
   markWorkforceNotificationRead,
   recordCheckIn,
   recordCheckOut,
+  stopWorkerLocationSharing,
   subscribeAttendance,
   subscribeTasks,
   subscribeWorkforceNotifications,
@@ -58,6 +61,7 @@ import {
   subscribeWorkPhotos,
   updateTaskStatus,
   uploadWorkforcePhoto,
+  upsertWorkerLocation,
 } from '../../lib/workforceService';
 
 interface WorkerPortalProps {
@@ -110,6 +114,14 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
 
   const beforeFileRef = useRef<HTMLInputElement | null>(null);
   const afterFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Live GPS location sharing (consent-based, shift-only)
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<WorkerLocationStatus>('Available');
+  const [lastGpsLabel, setLastGpsLabel] = useState('');
+  const [gpsError, setGpsError] = useState('');
+  const watchIdRef = useRef<number | null>(null);
+  const lastLocPushRef = useRef<number>(0);
 
   // Subscribe to workforce_workers once authenticated
   useEffect(() => {
@@ -173,6 +185,73 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
     const unsub = subscribeWorkPhotos(setSubmitPhotos, submitTask.id);
     return () => unsub();
   }, [submitTask?.id]);
+
+  // Consent-based live location watcher (throttled every 15s)
+  useEffect(() => {
+    if (!sharingLocation || !activeWorker) {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGpsError('GPS is not supported on this device/browser.');
+      setSharingLocation(false);
+      return;
+    }
+    setGpsError('');
+    const currentTask = tasks.find((t) => ['On the Way', 'Arrived', 'Work Started'].includes(t.status));
+
+    const pushCoords = (pos: GeolocationPosition, force = false) => {
+      const now = Date.now();
+      if (!force && now - lastLocPushRef.current < 15_000) return;
+      lastLocPushRef.current = now;
+      const { latitude, longitude, accuracy } = pos.coords;
+      setLastGpsLabel(
+        `${latitude.toFixed(4)}, ${longitude.toFixed(4)} · updated ${new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`
+      );
+      void upsertWorkerLocation({
+        worker: activeWorker,
+        lat: latitude,
+        lng: longitude,
+        accuracyMeters: accuracy,
+        sharingActive: true,
+        status: locationStatus,
+        currentTaskId: currentTask?.id || '',
+        currentTaskCode: currentTask?.taskCode || '',
+        source: 'gps_live',
+      });
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => pushCoords(pos, true),
+      (err) => {
+        setGpsError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location permission denied. Enable GPS in browser settings to share your location.'
+            : 'Unable to acquire GPS signal right now.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10_000 }
+    );
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => pushCoords(pos, false),
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 10_000 }
+    );
+
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, [sharingLocation, activeWorker?.id, locationStatus, tasks]);
 
   const today = getTodayDateStr();
   const todayAttendance = useMemo(
@@ -251,6 +330,10 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
   };
 
   const handleSwitchWorker = () => {
+    if (activeWorker && sharingLocation) {
+      void stopWorkerLocationSharing(activeWorker.id);
+    }
+    setSharingLocation(false);
     sessionStorage.removeItem(SESSION_KEY);
     setActiveWorker(null);
     setActiveTab('home');
@@ -290,6 +373,18 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
           livenessScore: result.livenessScore,
         });
         const msg = `Your attendance has been successfully recorded at ${formatTimeShort(rec.checkInTime)}.`;
+        if (result.gpsLat && result.gpsLng) {
+          void upsertWorkerLocation({
+            worker: activeWorker,
+            lat: result.gpsLat,
+            lng: result.gpsLng,
+            sharingActive: true,
+            status: 'Available',
+            source: 'checkin',
+          });
+          setSharingLocation(true);
+          setLocationStatus('Available');
+        }
         setAttendanceNotice(msg);
         notify(msg, 'success');
       } else if (todayAttendance) {
@@ -300,6 +395,8 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
           lng: result.gpsLng,
           photoUrl: result.photoUrl,
         });
+        void stopWorkerLocationSharing(activeWorker.id);
+        setSharingLocation(false);
         const msg = `Checked out successfully at ${formatTimeShort(new Date().toISOString())}. Great work today!`;
         setAttendanceNotice(msg);
         notify(msg, 'success');
@@ -344,6 +441,25 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
         gpsLat: gps.lat,
         gpsLng: gps.lng,
       });
+      if (gps.lat && gps.lng) {
+        const mappedStatus: WorkerLocationStatus =
+          action.next === 'On the Way'
+            ? 'On the Way'
+            : action.next === 'Arrived' || action.next === 'Work Started'
+              ? 'At Site'
+              : 'Available';
+        setLocationStatus(mappedStatus);
+        void upsertWorkerLocation({
+          worker: activeWorker,
+          lat: gps.lat,
+          lng: gps.lng,
+          sharingActive: true,
+          status: mappedStatus,
+          currentTaskId: task.id,
+          currentTaskCode: task.taskCode,
+          source: 'task_update',
+        });
+      }
       notify(`Status updated to "${action.next}"`, 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to update task status.', 'error');
@@ -813,6 +929,82 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
                   {attendanceNotice}
                 </div>
               )}
+
+              {/* Consent-Based Live GPS Location Sharing Card */}
+              <div
+                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                  sharingLocation
+                    ? 'bg-[#EEF6F0] border-[#3B8F52]'
+                    : 'bg-white border-[#DCE6DE]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        sharingLocation ? 'bg-[#3B8F52] text-white' : 'bg-[#EEF5EF] text-[#164B35]'
+                      }`}
+                    >
+                      <Radio className={`w-5 h-5 ${sharingLocation ? 'animate-pulse' : ''}`} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#164B35]">
+                        {sharingLocation ? 'Live Location Sharing ON' : 'Share Live Location'}
+                      </p>
+                      <p className="text-[11px] text-[#52665A] truncate">
+                        {sharingLocation
+                          ? lastGpsLabel || 'Sending GPS to Admin Dispatch...'
+                          : 'Shared only while ON so Admin can assign nearby jobs.'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (sharingLocation) {
+                        setSharingLocation(false);
+                        void stopWorkerLocationSharing(activeWorker.id);
+                        notify('Live location sharing stopped.', 'info');
+                      } else {
+                        setSharingLocation(true);
+                        notify('Live GPS sharing enabled for your shift.', 'success');
+                      }
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+                      sharingLocation
+                        ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                        : 'bg-[#164B35] text-white hover:bg-[#1E6045]'
+                    }`}
+                  >
+                    {sharingLocation ? 'Stop' : 'Turn On'}
+                  </button>
+                </div>
+
+                {gpsError && (
+                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                    {gpsError}
+                  </p>
+                )}
+
+                {sharingLocation && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['Available', 'On the Way', 'At Site'] as WorkerLocationStatus[]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setLocationStatus(st)}
+                        className={`py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                          locationStatus === st
+                            ? 'bg-[#164B35] text-white border-[#164B35]'
+                            : 'bg-white text-[#164B35] border-[#CBE0D0] hover:bg-[#F7F9F5]'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Big Stat Tiles */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

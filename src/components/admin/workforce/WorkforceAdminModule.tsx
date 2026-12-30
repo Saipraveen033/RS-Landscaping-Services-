@@ -40,6 +40,7 @@ import {
   formatTimeShort,
   getTodayDateStr,
   TASK_STATUS_STYLE,
+  WorkerLocation,
   WorkforceNotification,
   WorkforceTask,
   WorkforceWorker,
@@ -57,6 +58,7 @@ import {
   subscribeAuditLogs,
   subscribeCustomerFeedback,
   subscribeTasks,
+  subscribeWorkerLocations,
   subscribeWorkforceNotifications,
   subscribeWorkforceWorkers,
   subscribeWorkPhotos,
@@ -73,6 +75,7 @@ import {
   TaskReviewDrawer,
   WorkerFormModal,
 } from './WorkforceAdminModals';
+import { LiveWorkerDispatchPanel } from './LiveWorkerDispatchPanel';
 import type { ServiceBooking } from '../../../types/serviceBooking';
 
 interface WorkforceAdminModuleProps {
@@ -83,6 +86,7 @@ interface WorkforceAdminModuleProps {
 
 type WfSubTab =
   | 'overview'
+  | 'live_map'
   | 'workers'
   | 'attendance'
   | 'tasks'
@@ -106,6 +110,7 @@ export function WorkforceAdminModule({
   const [feedback, setFeedback] = useState<CustomerFeedbackRecord[]>([]);
   const [notifications, setNotifications] = useState<WorkforceNotification[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [workerLocations, setWorkerLocations] = useState<WorkerLocation[]>([]);
 
   const [seeding, setSeeding] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -130,6 +135,7 @@ export function WorkforceAdminModule({
     const u5 = subscribeCustomerFeedback(setFeedback);
     const u6 = subscribeWorkforceNotifications('admin', setNotifications);
     const u7 = subscribeAuditLogs(setAuditLogs);
+    const u8 = subscribeWorkerLocations(setWorkerLocations);
     return () => {
       u1();
       u2();
@@ -138,6 +144,7 @@ export function WorkforceAdminModule({
       u5();
       u6();
       u7();
+      u8();
     };
   }, []);
 
@@ -309,8 +316,14 @@ export function WorkforceAdminModule({
     );
   };
 
+  const liveWorkersCount = useMemo(
+    () => workerLocations.filter((w) => w.sharingActive).length,
+    [workerLocations]
+  );
+
   const SUB_TABS: { id: WfSubTab; label: string; badge?: number }[] = [
     { id: 'overview', label: 'Overview' },
+    { id: 'live_map', label: 'Live Map & Dispatch', badge: liveWorkersCount },
     { id: 'workers', label: 'Workers & Face ID', badge: workers.length },
     { id: 'attendance', label: 'Attendance' },
     { id: 'tasks', label: 'Tasks & Map', badge: tasks.length },
@@ -512,6 +525,14 @@ export function WorkforceAdminModule({
             </button>
             <button
               type="button"
+              onClick={() => setSubTab('live_map')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#164B35] text-xs font-semibold cursor-pointer"
+            >
+              <MapPin className="w-4 h-4" />
+              Track Worker Locations ({liveWorkersCount} Live)
+            </button>
+            <button
+              type="button"
               onClick={() => setSubTab('approvals')}
               className="px-4 py-2.5 rounded-xl bg-white border border-[#DCE6DE] text-[#164B35] text-xs font-semibold cursor-pointer"
             >
@@ -519,6 +540,18 @@ export function WorkforceAdminModule({
             </button>
           </div>
         </div>
+      )}
+
+      {/* ======================= LIVE MAP & DISPATCH ======================= */}
+      {subTab === 'live_map' && (
+        <LiveWorkerDispatchPanel
+          workers={workers}
+          workerLocations={workerLocations}
+          tasks={tasks}
+          onOpenTaskReview={(t) => setReviewTask(t)}
+          onCreateTask={() => setTaskModal({ open: true, task: null })}
+          notify={notify}
+        />
       )}
 
       {/* ======================= WORKERS & BIOMETRICS ======================= */}
@@ -780,7 +813,12 @@ export function WorkforceAdminModule({
             </button>
           </div>
 
-          <TaskLocationsMap tasks={tasks} onSelectTask={(t) => setReviewTask(t)} />
+          <TaskLocationsMap
+            tasks={tasks}
+            workerLocations={workerLocations}
+            onSelectTask={(t) => setReviewTask(t)}
+            onSelectWorker={() => setSubTab('live_map')}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {tasks.length === 0 ? (

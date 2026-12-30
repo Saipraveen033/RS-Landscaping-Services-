@@ -6,7 +6,9 @@ import {
   Loader2,
   MapPin,
   MessageCircle,
+  Minus,
   Phone,
+  Plus,
   Printer,
   RotateCcw,
   Search,
@@ -14,8 +16,18 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { CustomerOrder, ORDER_STATUSES, OrderStatus, SiteContent } from '../../types/crm';
-import { deleteOrder, updateOrderStatus } from '../../lib/dataService';
+import {
+  CustomerOrder,
+  ORDER_STATUSES,
+  OrderLineItem,
+  OrderStatus,
+  PAYMENT_METHODS,
+  PaymentMethod,
+  Plant,
+  Product,
+  SiteContent,
+} from '../../types/crm';
+import { deleteOrder, placeCustomerOrder, updateOrderItems, updateOrderStatus } from '../../lib/dataService';
 import {
   buildReceiptDataFromOrder,
   derivePaymentStatus,
@@ -29,9 +41,12 @@ import { buildWhatsAppUrl, cn, formatCurrency } from '../../lib/utils';
 import { MediaImage } from '../MediaImage';
 import { useToast } from '../Toast';
 import { ThermalReceipt3D } from '../shop/ThermalReceipt3D';
+import { PlantOrderItemAdder } from './PlantOrderItemAdder';
 
 interface OrdersModuleProps {
   orders: CustomerOrder[];
+  plants: Plant[];
+  products: Product[];
   content: SiteContent;
   currencySymbol: string;
   onRefresh: () => Promise<void>;
@@ -46,7 +61,47 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   Cancelled: 'text-red-700',
 };
 
-export function OrdersModule({ orders, content, currencySymbol, onRefresh }: OrdersModuleProps) {
+function computeOrderTotals(items: OrderLineItem[]) {
+  const subtotal = Math.round(items.reduce((sum, it) => sum + it.total, 0) * 100) / 100;
+  const mrpTotal =
+    Math.round(items.reduce((sum, it) => sum + (it.regularPrice || it.unitPrice) * it.quantity, 0) * 100) / 100;
+  const discountSavings = Math.max(0, Math.round((mrpTotal - subtotal) * 100) / 100);
+  const deliveryFee = subtotal === 0 || subtotal >= 1500 ? 0 : 149;
+  const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
+  return { subtotal, discountSavings, deliveryFee, totalAmount };
+}
+
+function mergeOrderItem(list: OrderLineItem[], incoming: OrderLineItem): OrderLineItem[] {
+  const idx = list.findIndex(
+    (it) =>
+      it.itemId === incoming.itemId &&
+      it.name === incoming.name &&
+      (it.variantLabel || '') === (incoming.variantLabel || '') &&
+      it.unitPrice === incoming.unitPrice &&
+      (it.imageUrl || '') === (incoming.imageUrl || '')
+  );
+  if (idx >= 0) {
+    return list.map((it, i) => {
+      if (i !== idx) return it;
+      const quantity = Math.min(10000, it.quantity + incoming.quantity);
+      return {
+        ...it,
+        quantity,
+        total: Math.round(it.unitPrice * quantity * 100) / 100,
+      };
+    });
+  }
+  return [...list, incoming];
+}
+
+export function OrdersModule({
+  orders,
+  plants,
+  products,
+  content,
+  currencySymbol,
+  onRefresh,
+}: OrdersModuleProps) {
   const { notify } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | OrderStatus>('All');
@@ -55,6 +110,25 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
   const [draftStatus, setDraftStatus] = useState<OrderStatus>('Pending');
   const [draftNotes, setDraftNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [drawerAddOpen, setDrawerAddOpen] = useState(false);
+  const [updatingItems, setUpdatingItems] = useState(false);
+
+  // Create new plant order modal state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creatingOrder, setCreatingOrder] = useState(false);
+  const [orderType, setOrderType] = useState<'Retail' | 'Bulk / Corporate'>('Retail');
+  const [companyName, setCompanyName] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [city, setCity] = useState('Hyderabad');
+  const [pincode, setPincode] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PAYMENT_METHODS[1]);
+  const [newOrderItems, setNewOrderItems] = useState<OrderLineItem[]>([]);
+
+  const newOrderTotals = useMemo(() => computeOrderTotals(newOrderItems), [newOrderItems]);
 
   const pendingCount = useMemo(() => orders.filter((o) => o.status === 'Pending').length, [orders]);
   const deliveredCount = useMemo(() => orders.filter((o) => o.status === 'Delivered').length, [orders]);
@@ -82,6 +156,135 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
     setSelectedOrder(o);
     setDraftStatus(o.status);
     setDraftNotes(o.notes || '');
+    setDrawerAddOpen(false);
+  };
+
+  const resetCreateForm = () => {
+    setOrderType('Retail');
+    setCompanyName('');
+    setGstNumber('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerEmail('');
+    setDeliveryAddress('');
+    setCity('Hyderabad');
+    setPincode('');
+    setPaymentMethod(PAYMENT_METHODS[1]);
+    setNewOrderItems([]);
+  };
+
+  const persistDrawerItems = async (nextItems: OrderLineItem[], successMsg: string) => {
+    if (!selectedOrder) return;
+    if (nextItems.length < 1) {
+      notify('An order must have at least one plant or item.', 'error');
+      return;
+    }
+    if (nextItems.length > 30) {
+      notify('Maximum 30 line items allowed per order.', 'error');
+      return;
+    }
+    setUpdatingItems(true);
+    try {
+      const updated = await updateOrderItems(selectedOrder.id, selectedOrder.orderNumber, nextItems);
+      setSelectedOrder({ ...selectedOrder, ...updated });
+      notify(successMsg, 'success');
+      await onRefresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update plants in order.', 'error');
+    } finally {
+      setUpdatingItems(false);
+    }
+  };
+
+  const handleAddPlantToExistingOrder = async (item: OrderLineItem) => {
+    if (!selectedOrder) return;
+    const nextItems = mergeOrderItem(selectedOrder.items, item);
+    await persistDrawerItems(
+      nextItems,
+      `Added ${item.name} ×${item.quantity} to order ${selectedOrder.orderNumber}.`
+    );
+  };
+
+  const handleUpdateDrawerItemQty = async (index: number, delta: number) => {
+    if (!selectedOrder) return;
+    const current = selectedOrder.items[index];
+    if (!current) return;
+    const nextQty = current.quantity + delta;
+    if (nextQty < 1) return;
+    const nextItems = selectedOrder.items.map((it, i) =>
+      i === index
+        ? {
+            ...it,
+            quantity: Math.min(10000, nextQty),
+            total: Math.round(it.unitPrice * Math.min(10000, nextQty) * 100) / 100,
+          }
+        : it
+    );
+    await persistDrawerItems(nextItems, `Updated quantity for ${current.name}.`);
+  };
+
+  const handleRemoveDrawerItem = async (index: number) => {
+    if (!selectedOrder) return;
+    if (selectedOrder.items.length <= 1) {
+      notify('An order must keep at least one plant or item.', 'error');
+      return;
+    }
+    const target = selectedOrder.items[index];
+    const nextItems = selectedOrder.items.filter((_, i) => i !== index);
+    await persistDrawerItems(nextItems, `Removed ${target?.name || 'item'} from order.`);
+  };
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newOrderItems.length < 1) {
+      notify('Add at least one plant to create the order.', 'error');
+      return;
+    }
+    if (newOrderItems.length > 30) {
+      notify('Maximum 30 line items allowed per order.', 'error');
+      return;
+    }
+    if (customerName.trim().length < 2) {
+      notify('Enter a valid customer name.', 'error');
+      return;
+    }
+    if (customerPhone.trim().length < 7) {
+      notify('Enter a valid customer phone number.', 'error');
+      return;
+    }
+    if (deliveryAddress.trim().length < 5) {
+      notify('Enter a delivery address (min 5 characters).', 'error');
+      return;
+    }
+    if (pincode.trim().length < 4) {
+      notify('Enter a valid pincode.', 'error');
+      return;
+    }
+
+    setCreatingOrder(true);
+    try {
+      const created = await placeCustomerOrder({
+        orderType,
+        companyName: orderType === 'Bulk / Corporate' ? companyName.trim() : '',
+        gstNumber: orderType === 'Bulk / Corporate' ? gstNumber.trim() : '',
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim(),
+        deliveryAddress: deliveryAddress.trim(),
+        city: city.trim() || 'Hyderabad',
+        pincode: pincode.trim(),
+        paymentMethod,
+        items: newOrderItems,
+      });
+      notify(`Created plant order ${created.orderNumber}!`, 'success');
+      resetCreateForm();
+      setCreateOpen(false);
+      await onRefresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to create plant order.', 'error');
+    } finally {
+      setCreatingOrder(false);
+    }
   };
 
   const makeReceipt = (o: CustomerOrder) => buildReceiptDataFromOrder(o, content);
@@ -115,21 +318,31 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="font-display text-2xl text-[#142019]">Order Management & Receipts</h2>
-        <p className="text-sm text-[#5A6B60] tabular-nums">
-          {orders.length} total
-          <span aria-hidden="true" className="mx-1.5">·</span>
-          <span className={pendingCount > 0 ? 'text-amber-800 font-medium' : ''}>
-            {pendingCount} pending
-          </span>
-          <span aria-hidden="true" className="mx-1.5">·</span>
-          <span>{deliveredCount} delivered</span>
-          <span aria-hidden="true" className="mx-1.5">·</span>
-          <span className="font-mono text-[#143A28] font-medium">
-            {formatCurrency(totalValue, currencySymbol)} order value
-          </span>
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl text-[#142019]">Order Management & Receipts</h2>
+          <p className="text-sm text-[#5A6B60] tabular-nums">
+            {orders.length} total
+            <span aria-hidden="true" className="mx-1.5">·</span>
+            <span className={pendingCount > 0 ? 'text-amber-800 font-medium' : ''}>
+              {pendingCount} pending
+            </span>
+            <span aria-hidden="true" className="mx-1.5">·</span>
+            <span>{deliveredCount} delivered</span>
+            <span aria-hidden="true" className="mx-1.5">·</span>
+            <span className="font-mono text-[#143A28] font-medium">
+              {formatCurrency(totalValue, currencySymbol)} order value
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#143A28] text-white text-sm font-semibold hover:bg-[#1B4D36] cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Add Plant Order
+        </button>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
@@ -404,7 +617,21 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
 
             {/* Ordered Items & Exact Bill Breakdown */}
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold text-[#142019]">Ordered Plants & Items</h4>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-[#142019]">
+                  Ordered Plants & Items ({selectedOrder.items.length})
+                </h4>
+                <button
+                  type="button"
+                  disabled={updatingItems}
+                  onClick={() => setDrawerAddOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E9F1EB] text-[#143A28] text-xs font-semibold hover:bg-[#DCE9DF] disabled:opacity-50 cursor-pointer"
+                >
+                  {drawerAddOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  {drawerAddOpen ? 'Close Adder' : 'Add Plant'}
+                </button>
+              </div>
+
               <div className="border border-[#D8E2DB] rounded-xl divide-y divide-[#E7F0EA]">
                 {selectedOrder.items.map((item, idx) => (
                   <div key={`${item.itemId}-${idx}`} className="p-3 flex items-center gap-3">
@@ -414,10 +641,47 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-[#142019] truncate">{item.name}</p>
                       <p className="text-xs text-[#5A6B60] tabular-nums">
-                        {item.itemType} · Qty: {item.quantity} · {item.variantLabel || item.unit}
+                        {item.itemType} · {item.variantLabel || item.unit}
                       </p>
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        <button
+                          type="button"
+                          disabled={updatingItems || item.quantity <= 1}
+                          onClick={() => void handleUpdateDrawerItemQty(idx, -1)}
+                          aria-label={`Decrease quantity of ${item.name}`}
+                          className="w-6 h-6 inline-flex items-center justify-center rounded border border-[#D8E2DB] bg-white text-[#143A28] hover:bg-[#F2F7F3] disabled:opacity-40 cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-mono font-semibold text-[#142019] w-6 text-center tabular-nums">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={updatingItems}
+                          onClick={() => void handleUpdateDrawerItemQty(idx, 1)}
+                          aria-label={`Increase quantity of ${item.name}`}
+                          className="w-6 h-6 inline-flex items-center justify-center rounded border border-[#D8E2DB] bg-white text-[#143A28] hover:bg-[#F2F7F3] disabled:opacity-40 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingItems || selectedOrder.items.length <= 1}
+                          onClick={() => void handleRemoveDrawerItem(idx)}
+                          title={
+                            selectedOrder.items.length <= 1
+                              ? 'Order must have at least one item'
+                              : `Remove ${item.name}`
+                          }
+                          aria-label={`Remove ${item.name}`}
+                          className="ml-1 p-1 rounded text-red-700 hover:bg-red-50 disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-right font-mono text-xs tabular-nums">
+                    <div className="text-right font-mono text-xs tabular-nums shrink-0">
                       {item.priceOnRequest ? (
                         <span className="font-sans font-medium text-amber-800">Quote</span>
                       ) : (
@@ -434,6 +698,24 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
                   </div>
                 ))}
               </div>
+
+              {drawerAddOpen && (
+                <div className="relative">
+                  {updatingItems && (
+                    <div className="absolute inset-0 z-10 bg-white/70 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-[#143A28]">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Saving plant to order...
+                    </div>
+                  )}
+                  <PlantOrderItemAdder
+                    plants={plants}
+                    products={products}
+                    currencySymbol={currencySymbol}
+                    onAddItem={(item) => void handleAddPlantToExistingOrder(item)}
+                    onCatalogChanged={onRefresh}
+                  />
+                </div>
+              )}
 
               <div className="space-y-1.5 text-sm pt-2 px-1">
                 {selectedOrder.discountSavings > 0 && (
@@ -514,6 +796,291 @@ export function OrdersModule({ orders, content, currencySymbol, onRefresh }: Ord
                 Update Order Status
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create New Plant Order Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-white w-full max-w-2xl max-h-[92dvh] rounded-2xl border border-[#D8E2DB] shadow-xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#D8E2DB] bg-[#F8FAF8]">
+              <div>
+                <h3 className="font-display text-xl text-[#142019]">New Plant Order</h3>
+                <p className="text-xs text-[#5A6B60]">
+                  Add plants from catalog or paste an image link to auto-upload.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                aria-label="Close new order modal"
+                className="p-2 rounded-lg hover:bg-[#E7F0EA] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              id="admin-create-order-form"
+              onSubmit={handleCreateOrder}
+              className="flex-1 overflow-y-auto scroll-y-touch p-5 space-y-5"
+            >
+              {/* Plant Adder */}
+              <div className="space-y-3">
+                <PlantOrderItemAdder
+                  plants={plants}
+                  products={products}
+                  currencySymbol={currencySymbol}
+                  onAddItem={(item) => {
+                    setNewOrderItems((prev) => {
+                      if (prev.length >= 30 && !prev.some((p) => p.itemId === item.itemId && p.name === item.name)) {
+                        notify('Maximum 30 line items allowed per order.', 'error');
+                        return prev;
+                      }
+                      return mergeOrderItem(prev, item);
+                    });
+                  }}
+                  onCatalogChanged={onRefresh}
+                />
+
+                {newOrderItems.length > 0 && (
+                  <div className="border border-[#D8E2DB] rounded-xl overflow-hidden">
+                    <div className="bg-[#F2F7F3] px-3.5 py-2 flex items-center justify-between text-xs font-semibold text-[#143A28]">
+                      <span>Plants in this Order ({newOrderItems.length})</span>
+                      <span className="font-mono tabular-nums">
+                        {formatCurrency(newOrderTotals.totalAmount, currencySymbol)}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#E7F0EA]">
+                      {newOrderItems.map((it, idx) => (
+                        <div key={`${it.itemId}-${idx}`} className="p-3 flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-md overflow-hidden border border-[#D8E2DB] shrink-0">
+                            <MediaImage src={it.imageUrl} alt={it.name} className="w-full h-full" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold text-[#142019] truncate">{it.name}</p>
+                            <p className="text-[11px] text-[#5A6B60]">
+                              {it.itemType} · {it.unit} ·{' '}
+                              {it.priceOnRequest
+                                ? 'Quote'
+                                : formatCurrency(it.unitPrice, currencySymbol)}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewOrderItems((prev) =>
+                                  prev.map((row, i) => {
+                                    if (i !== idx || row.quantity <= 1) return row;
+                                    const q = row.quantity - 1;
+                                    return {
+                                      ...row,
+                                      quantity: q,
+                                      total: Math.round(row.unitPrice * q * 100) / 100,
+                                    };
+                                  })
+                                )
+                              }
+                              disabled={it.quantity <= 1}
+                              className="w-6 h-6 inline-flex items-center justify-center rounded border border-[#D8E2DB] bg-white text-[#143A28] disabled:opacity-40 cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="w-6 text-center text-xs font-mono font-semibold tabular-nums">
+                              {it.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewOrderItems((prev) =>
+                                  prev.map((row, i) => {
+                                    if (i !== idx) return row;
+                                    const q = Math.min(10000, row.quantity + 1);
+                                    return {
+                                      ...row,
+                                      quantity: q,
+                                      total: Math.round(row.unitPrice * q * 100) / 100,
+                                    };
+                                  })
+                                )
+                              }
+                              className="w-6 h-6 inline-flex items-center justify-center rounded border border-[#D8E2DB] bg-white text-[#143A28] cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewOrderItems((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              aria-label={`Remove ${it.name}`}
+                              className="ml-1 p-1 rounded text-red-700 hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bg-[#F8FAF8] px-3.5 py-2.5 text-xs space-y-1 border-t border-[#D8E2DB]">
+                      <div className="flex justify-between text-[#45564C]">
+                        <span>Subtotal</span>
+                        <span className="font-mono tabular-nums">
+                          {formatCurrency(newOrderTotals.subtotal, currencySymbol)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-[#45564C]">
+                        <span>Delivery Fee</span>
+                        <span className="font-mono tabular-nums">
+                          {newOrderTotals.deliveryFee === 0
+                            ? 'FREE'
+                            : formatCurrency(newOrderTotals.deliveryFee, currencySymbol)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between font-semibold text-sm text-[#142019] pt-1 border-t border-[#D8E2DB]">
+                        <span>Grand Total</span>
+                        <span className="font-mono tabular-nums text-[#143A28]">
+                          {newOrderTotals.totalAmount > 0
+                            ? formatCurrency(newOrderTotals.totalAmount, currencySymbol)
+                            : 'Quote on call'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Customer & Delivery Details */}
+              <div className="space-y-3 pt-2 border-t border-[#E7F0EA]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#143A28]">
+                  Customer & Delivery Details
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-[#142019]">Order Type</span>
+                    <select
+                      value={orderType}
+                      onChange={(e) =>
+                        setOrderType(e.target.value as 'Retail' | 'Bulk / Corporate')
+                      }
+                      className="w-full px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg bg-white"
+                    >
+                      <option value="Retail">Retail</option>
+                      <option value="Bulk / Corporate">Bulk / Corporate</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-[#142019]">Payment Method</span>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                      className="w-full px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg bg-white"
+                    >
+                      {PAYMENT_METHODS.map((pm) => (
+                        <option key={pm} value={pm}>
+                          {pm}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {orderType === 'Bulk / Corporate' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Company Name"
+                      className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                    />
+                    <input
+                      type="text"
+                      value={gstNumber}
+                      onChange={(e) => setGstNumber(e.target.value)}
+                      placeholder="GST Number (optional)"
+                      className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Customer Name *"
+                    className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Phone Number *"
+                    className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                  />
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Email (optional)"
+                    className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                  />
+                </div>
+
+                <textarea
+                  rows={2}
+                  required
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Full Delivery Address *"
+                  className="w-full px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="City *"
+                    className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value)}
+                    placeholder="Pincode *"
+                    className="px-3 py-2 text-xs border border-[#D8E2DB] rounded-lg"
+                  />
+                </div>
+              </div>
+            </form>
+
+            <div className="px-5 py-3.5 border-t border-[#D8E2DB] bg-[#F8FAF8] flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="px-4 py-2 rounded-lg border border-[#D8E2DB] bg-white text-xs font-semibold text-[#384A3F] hover:bg-[#F2F7F3] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="admin-create-order-form"
+                disabled={creatingOrder || newOrderItems.length === 0}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#143A28] text-white text-xs font-semibold hover:bg-[#1B4D36] disabled:opacity-50 cursor-pointer"
+              >
+                {creatingOrder && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Create Plant Order
+              </button>
+            </div>
           </div>
         </div>
       )}

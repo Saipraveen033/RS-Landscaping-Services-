@@ -876,6 +876,29 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["action", "module", "actorUid", "actorEmail", "targetId", "details", "createdAt"]
+    },
+    "WorkerLocation": {
+      "title": "WorkerLocation",
+      "description": "Consent-based live GPS coordinates and availability status for field dispatch.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerCode": { "type": "string", "maxLength": 24 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "sharingActive": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Available", "On the Way", "At Site", "Offline"] },
+        "currentTaskId": { "type": "string", "maxLength": 128 },
+        "currentTaskCode": { "type": "string", "maxLength": 30 },
+        "source": { "type": "string", "enum": ["gps_live", "checkin", "task_update", "manual_admin"] },
+        "updatedAtIso": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerCode", "workerName", "lat", "lng", "sharingActive", "status", "source", "updatedAtIso", "updatedAt"]
     }
   },
   "firestore": {
@@ -907,6 +930,7 @@
     "/work_photos/{photoId}": { "schema": { "$ref": "#/entities/WorkPhoto" }, "description": "Before/after work proof photos." },
     "/customer_feedback/{feedbackId}": { "schema": { "$ref": "#/entities/CustomerFeedback" }, "description": "Token-verified customer feedback." },
     "/workforce_notifications/{notificationId}": { "schema": { "$ref": "#/entities/WorkforceNotification" }, "description": "Admin and worker alerts." },
-    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable Workforce CRM audit trail." }
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable Workforce CRM audit trail." },
+    "/worker_locations/{workerId}": { "schema": { "$ref": "#/entities/WorkerLocation" }, "description": "Consent-based live worker GPS locations for admin dispatch." }
   }
 }

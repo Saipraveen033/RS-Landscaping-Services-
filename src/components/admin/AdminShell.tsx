@@ -443,6 +443,8 @@ export function AdminShell({ onBackToSite, onPublicDataChanged, onPreviewPlant }
               {tab === 'orders' && (
                 <OrdersModule
                   orders={orders}
+                  plants={plants}
+                  products={products}
                   content={content}
                   currencySymbol={content.currencySymbol || '₹'}
                   onRefresh={handleRefresh}
