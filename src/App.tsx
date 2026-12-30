@@ -226,8 +226,11 @@ function AppContent() {
       }
     } else if (route === 'worker') {
       document.title = 'RS Landscaping — Worker Portal';
-      if (manifestLink && manifestLink.dataset.publicHref) {
-        manifestLink.setAttribute('href', manifestLink.dataset.publicHref);
+      if (manifestLink) {
+        if (!manifestLink.dataset.publicHref) {
+          manifestLink.dataset.publicHref = manifestLink.getAttribute('href') || '/manifest.webmanifest';
+        }
+        manifestLink.setAttribute('href', '/worker-manifest.webmanifest');
       }
     } else {
       document.title = 'RS Landscaping Services — Nursery & Landscape Design';

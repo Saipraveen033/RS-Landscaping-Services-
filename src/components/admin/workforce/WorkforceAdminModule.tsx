@@ -76,6 +76,8 @@ import {
   WorkerFormModal,
 } from './WorkforceAdminModals';
 import { LiveWorkerDispatchPanel } from './LiveWorkerDispatchPanel';
+import { WorkerPortalDownload } from '../../worker/WorkerPortalDownload';
+import { downloadTaskSheetPdf, downloadWorkerTasksListPdf } from '../../../lib/workforceTaskPdf';
 import type { ServiceBooking } from '../../../types/serviceBooking';
 
 interface WorkforceAdminModuleProps {
@@ -356,6 +358,12 @@ export function WorkforceAdminModule({
             Open Worker Portal
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
+
+          <WorkerPortalDownload
+            compact
+            label="Download Worker Portal"
+            className="bg-white/15 hover:bg-white/25 text-white border border-white/20"
+          />
 
           <div className="relative">
             <button
@@ -803,14 +811,29 @@ export function WorkforceAdminModule({
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-display text-[#202820]">Live Task Monitoring & Map</h2>
-            <button
-              type="button"
-              onClick={() => setTaskModal({ open: true, task: null })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#164B35] text-white text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Create & Assign Task
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {tasks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadWorkerTasksListPdf(tasks, 'All-Tasks', { includePrice: true, currencySymbol });
+                    notify('Downloaded all task sheets as PDF.', 'success');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DCE6DE] text-[#164B35] hover:bg-[#EEF5EF] text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download All (PDF)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setTaskModal({ open: true, task: null })}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#164B35] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Create & Assign Task
+              </button>
+            </div>
           </div>
 
           <TaskLocationsMap
@@ -854,7 +877,21 @@ export function WorkforceAdminModule({
                       </button>
                       <button
                         type="button"
+                        onClick={() => {
+                          downloadTaskSheetPdf(t, { includePrice: true, currencySymbol });
+                          notify(`Downloaded ${t.taskCode} task sheet PDF.`, 'success');
+                        }}
+                        title="Download Task Sheet PDF"
+                        aria-label={`Download ${t.taskCode} PDF`}
+                        className="p-1.5 rounded-lg border border-[#DCE6DE] text-[#164B35] hover:bg-[#EEF5EF] cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setTaskModal({ open: true, task: t })}
+                        title="Edit Task"
+                        aria-label={`Edit ${t.taskCode}`}
                         className="p-1.5 rounded-lg border border-[#DCE6DE] text-[#164B35] cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -862,6 +899,8 @@ export function WorkforceAdminModule({
                       <button
                         type="button"
                         onClick={() => void deleteTask(t).then(() => notify(`Deleted ${t.taskCode}`, 'success'))}
+                        title="Delete Task"
+                        aria-label={`Delete ${t.taskCode}`}
                         className="p-1.5 rounded-lg border border-red-200 text-red-600 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

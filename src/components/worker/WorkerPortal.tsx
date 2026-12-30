@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Fingerprint,
   KeyRound,
   Loader2,
@@ -31,6 +32,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../Toast';
 import { LandscapingHero3D } from '../workforce/LandscapingHero3D';
 import { FaceScannerModal, FaceScanResult } from '../workforce/FaceScannerModal';
+import { WorkerPortalDownload } from './WorkerPortalDownload';
+import { downloadTaskSheetPdf, downloadWorkerTasksListPdf } from '../../lib/workforceTaskPdf';
 import {
   AttendanceRecord,
   buildFeedbackUrl,
@@ -548,14 +551,17 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
               <p className="text-[11px] font-medium text-[#3B8F52]">Worker Field Portal</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DCE6DE] text-xs font-medium text-[#164B35] hover:bg-[#EEF4EF] cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Main Website
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <WorkerPortalDownload compact label="Download App" />
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DCE6DE] text-xs font-medium text-[#164B35] hover:bg-[#EEF4EF] cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Main Website</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
@@ -763,6 +769,11 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <WorkerPortalDownload
+              compact
+              label="Download"
+              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-2.5 py-2"
+            />
             <div className="relative">
               <button
                 type="button"
@@ -1128,7 +1139,22 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
               exit={{ opacity: 0 }}
               className="space-y-4"
             >
-              <h2 className="text-lg font-bold text-[#164B35]">My Assigned Tasks</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-[#164B35]">My Assigned Tasks</h2>
+                {tasks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadWorkerTasksListPdf(tasks, activeWorker.workerCode || activeWorker.name);
+                      notify('Downloaded all assigned tasks as PDF.', 'success');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEF6F0] border border-[#CBE0D0] text-[#164B35] text-xs font-bold hover:bg-[#DFEEE3] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download All (PDF)
+                  </button>
+                )}
+              </div>
               {tasks.length === 0 ? (
                 <div className="rounded-2xl bg-white border border-[#DCE6DE] p-8 text-center text-sm text-[#52665A]">
                   You have no assigned tasks yet.
@@ -1198,7 +1224,7 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
                       )}
 
                       {/* Quick Action Buttons */}
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-3 gap-2">
                         <a
                           href={buildGoogleMapsDirectionsUrl(
                             task.address,
@@ -1207,18 +1233,29 @@ export function WorkerPortal({ onBackHome }: WorkerPortalProps) {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="py-3 px-4 rounded-xl bg-[#EEF6F0] border border-[#CBE0D0] text-[#164B35] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#E1F0E5]"
+                          className="py-3 px-2.5 rounded-xl bg-[#EEF6F0] border border-[#CBE0D0] text-[#164B35] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#E1F0E5]"
                         >
-                          <Navigation className="w-4 h-4" />
-                          Navigate
+                          <Navigation className="w-4 h-4 shrink-0" />
+                          <span>Navigate</span>
                         </a>
                         <a
                           href={`tel:${task.customerPhone.replace(/\s+/g, '')}`}
-                          className="py-3 px-4 rounded-xl bg-[#F7F9F5] border border-[#DCE6DE] text-[#202820] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#ECEFEA]"
+                          className="py-3 px-2.5 rounded-xl bg-[#F7F9F5] border border-[#DCE6DE] text-[#202820] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#ECEFEA]"
                         >
-                          <Phone className="w-4 h-4 text-[#3B8F52]" />
-                          Call Customer
+                          <Phone className="w-4 h-4 text-[#3B8F52] shrink-0" />
+                          <span>Call</span>
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadTaskSheetPdf(task);
+                            notify(`Downloaded task sheet ${task.taskCode}.pdf`, 'success');
+                          }}
+                          className="py-3 px-2.5 rounded-xl bg-[#F7F9F5] border border-[#DCE6DE] text-[#164B35] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#E7F2EA] cursor-pointer"
+                        >
+                          <Download className="w-4 h-4 shrink-0" />
+                          <span>Task PDF</span>
+                        </button>
                       </div>
 
                       {nextAction && (
